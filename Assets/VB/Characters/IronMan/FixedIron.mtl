@@ -1,0 +1,22 @@
+# Blender 5.1.2 MTL File: 'None'
+# www.blender.org
+
+newmtl MFF_iOS_HER_TST_CLA_A
+Ns 96.078453
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.000000
+d 1.000000
+illum 1
+map_Kd M-FF_iOS_HERO_Tony_Stark_Iron_Man_Classic_Arc_Reactor_D.png
+
+newmtl MFF_iOS_HER_TST_CLA_B
+Ns 96.078453
+Ka 1.000000 1.000000 1.000000
+Ks 0.050000 0.050000 0.050000
+Ke 0.000000 0.000000 0.000000
+Ni 1.000000
+d 1.000000
+illum 2
+map_Kd M-FF_iOS_HERO_Tony_Stark_Iron_Man_Classic_Body_D.png

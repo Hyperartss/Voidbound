@@ -1,0 +1,1050 @@
+newmtl ADVSS00_material_0
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ast_hasi09.png
+newmtl ADVSS00_material_1
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ast_hasi14.png
+newmtl ADVSS00_material_2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ast_mado03.png
+newmtl ADVSS00_material_3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ast_mado11.png
+newmtl ADVSS00_material_4
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd benchkage.png
+newmtl ADVSS00_material_5
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd bst_swa.png
+newmtl ADVSS00_material_6
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd bst_swf.png
+newmtl ADVSS00_material_7
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd chair2.png
+newmtl ADVSS00_material_8
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd chairseet.png
+newmtl ADVSS00_material_9
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd courseter01.png
+newmtl ADVSS00_material_10
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd cst_kabe09.png
+newmtl ADVSS00_material_11
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd deck_t.png
+newmtl ADVSS00_material_12
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dk2_mado21.png
+newmtl ADVSS00_material_13
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dk3_mado2.png
+newmtl ADVSS00_material_14
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd door2.png
+newmtl ADVSS00_material_15
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd du64pos01.png
+newmtl ADVSS00_material_16
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd du64pos02.png
+newmtl ADVSS00_material_17
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd du64pos04.png
+newmtl ADVSS00_material_18
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd du64pos05.png
+newmtl ADVSS00_material_19
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd du_stkabe01.png
+newmtl ADVSS00_material_20
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd du_stkabe03.png
+newmtl ADVSS00_material_21
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dudoor01.png
+newmtl ADVSS00_material_22
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dudoor02.png
+newmtl ADVSS00_material_23
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dukazari04.png
+newmtl ADVSS00_material_24
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dukazari05.png
+newmtl ADVSS00_material_25
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dukazari08.png
+newmtl ADVSS00_material_26
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dukazari15.png
+newmtl ADVSS00_material_27
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dukazari16.png
+newmtl ADVSS00_material_28
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd dustkaidan03.png
+newmtl ADVSS00_material_29
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw25k.png
+newmtl ADVSS00_material_30
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw27.png
+newmtl ADVSS00_material_31
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw30.png
+newmtl ADVSS00_material_32
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw32.png
+newmtl ADVSS00_material_33
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw55.png
+newmtl ADVSS00_material_34
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw57.png
+newmtl ADVSS00_material_35
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw61.png
+newmtl ADVSS00_material_36
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw62.png
+newmtl ADVSS00_material_37
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw64.png
+newmtl ADVSS00_material_38
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duw_oda41.png
+newmtl ADVSS00_material_39
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duwin_naka05.png
+newmtl ADVSS00_material_40
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duwin_naka06.png
+newmtl ADVSS00_material_41
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duwin_naka07.png
+newmtl ADVSS00_material_42
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duwindow03.png
+newmtl ADVSS00_material_43
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duwindow04.png
+newmtl ADVSS00_material_44
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd duwindow06.png
+newmtl ADVSS00_material_45
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd e_kasa.png
+newmtl ADVSS00_material_46
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd e_kasa4.png
+newmtl ADVSS00_material_47
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd e_mado7.png
+newmtl ADVSS00_material_48
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd grass0_t.png
+newmtl ADVSS00_material_49
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd jimensukima.png
+newmtl ADVSS00_material_50
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd jimensukima03.png
+newmtl ADVSS00_material_51
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kaidan_oda.png
+newmtl ADVSS00_material_52
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_deko3.png
+newmtl ADVSS00_material_53
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_door10.png
+newmtl ADVSS00_material_54
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_door2.png
+newmtl ADVSS00_material_55
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_door_kasa2.png
+newmtl ADVSS00_material_56
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_door_mado4.png
+newmtl ADVSS00_material_57
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_hasira13.png
+newmtl ADVSS00_material_58
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_hasira14.png
+newmtl ADVSS00_material_59
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_hasira15.png
+newmtl ADVSS00_material_60
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_hasira21.png
+newmtl ADVSS00_material_61
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_hasira3.png
+newmtl ADVSS00_material_62
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_hasira5.png
+newmtl ADVSS00_material_63
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_kai.png
+newmtl ADVSS00_material_64
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_mado4.png
+newmtl ADVSS00_material_65
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_mado5.png
+newmtl ADVSS00_material_66
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kb_mado9.png
+newmtl ADVSS00_material_67
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kbench2.png
+newmtl ADVSS00_material_68
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kio_hasira30.png
+newmtl ADVSS00_material_69
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kio_mado1.png
+newmtl ADVSS00_material_70
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kouen_hana10.png
+newmtl ADVSS00_material_71
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kouen_hana11.png
+newmtl ADVSS00_material_72
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kouen_hana4.png
+newmtl ADVSS00_material_73
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kouen_hana8.png
+newmtl ADVSS00_material_74
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd kouen_hana9.png
+newmtl ADVSS00_material_75
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd load07.png
+newmtl ADVSS00_material_76
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd loadaposterkabe.png
+newmtl ADVSS00_material_77
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd manhole.png
+newmtl ADVSS00_material_78
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd mark_cityoffice.png
+newmtl ADVSS00_material_79
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd oda_ss_load02.png
+newmtl ADVSS00_material_80
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd oudanhodou.png
+newmtl ADVSS00_material_81
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd plant04.png
+newmtl ADVSS00_material_82
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd plant05.png
+newmtl ADVSS00_material_83
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd plant06.png
+newmtl ADVSS00_material_84
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd plant_02.png
+newmtl ADVSS00_material_85
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd plate1.png
+newmtl ADVSS00_material_86
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd plate5.png
+newmtl ADVSS00_material_87
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd post01.png
+newmtl ADVSS00_material_88
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd poster3.png
+newmtl ADVSS00_material_89
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd poster4.png
+newmtl ADVSS00_material_90
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1r_4.png
+newmtl ADVSS00_material_91
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1r_5.png
+newmtl ADVSS00_material_92
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1rchair04.png
+newmtl ADVSS00_material_93
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1rkabe_03.png
+newmtl ADVSS00_material_94
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1rkabe_04.png
+newmtl ADVSS00_material_95
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1rtable_05.png
+newmtl ADVSS00_material_96
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1rtanab.png
+newmtl ADVSS00_material_97
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1rtanad.png
+newmtl ADVSS00_material_98
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1rtanag.png
+newmtl ADVSS00_material_99
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1ryuka_02.png
+newmtl ADVSS00_material_100
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1tanae.png
+newmtl ADVSS00_material_101
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1w_05.png
+newmtl ADVSS00_material_102
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1w_14.png
+newmtl ADVSS00_material_103
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s1w_16.png
+newmtl ADVSS00_material_104
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2cf.png
+newmtl ADVSS00_material_105
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2df.png
+newmtl ADVSS00_material_106
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2kasa_03.png
+newmtl ADVSS00_material_107
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2kasa_04.png
+newmtl ADVSS00_material_108
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2ryakan.png
+newmtl ADVSS00_material_109
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2ryuka_01.png
+newmtl ADVSS00_material_110
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2ryuka_02.png
+newmtl ADVSS00_material_111
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2tanab.png
+newmtl ADVSS00_material_112
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2tanac.png
+newmtl ADVSS00_material_113
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2tanah.png
+newmtl ADVSS00_material_114
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2tanai.png
+newmtl ADVSS00_material_115
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2w_01.png
+newmtl ADVSS00_material_116
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2w_02.png
+newmtl ADVSS00_material_117
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2win04.png
+newmtl ADVSS00_material_118
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s2win05.png
+newmtl ADVSS00_material_119
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd s_w18.png
+newmtl ADVSS00_material_120
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd shellkasa02.png
+newmtl ADVSS00_material_121
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd shop1doorwaku.png
+newmtl ADVSS00_material_122
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd simakasa01.png
+newmtl ADVSS00_material_123
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd siyamado1f.png
+newmtl ADVSS00_material_124
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_blick3.png
+newmtl ADVSS00_material_125
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_geswater.png
+newmtl ADVSS00_material_126
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_hata.png
+newmtl ADVSS00_material_127
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_hotelmado1.png
+newmtl ADVSS00_material_128
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_kanban3.png
+newmtl ADVSS00_material_129
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_kanban4.png
+newmtl ADVSS00_material_130
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_mainroad0.png
+newmtl ADVSS00_material_131
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_oda70.png
+newmtl ADVSS00_material_132
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ss_shadow_koi.png
+newmtl ADVSS00_material_133
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ssha.png
+newmtl ADVSS00_material_134
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd ssha02.png
+newmtl ADVSS00_material_135
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd sshwb05.png
+newmtl ADVSS00_material_136
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd sssukima_kabe6.png
+newmtl ADVSS00_material_137
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st1_1.png
+newmtl ADVSS00_material_138
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st1_2.png
+newmtl ADVSS00_material_139
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_100oda.png
+newmtl ADVSS00_material_140
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_102oda.png
+newmtl ADVSS00_material_141
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_109.png
+newmtl ADVSS00_material_142
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_12.png
+newmtl ADVSS00_material_143
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_13.png
+newmtl ADVSS00_material_144
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_18.png
+newmtl ADVSS00_material_145
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_25.png
+newmtl ADVSS00_material_146
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_51.png
+newmtl ADVSS00_material_147
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_55oda.png
+newmtl ADVSS00_material_148
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_56.png
+newmtl ADVSS00_material_149
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_60.png
+newmtl ADVSS00_material_150
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_64.png
+newmtl ADVSS00_material_151
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_7.png
+newmtl ADVSS00_material_152
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_77.png
+newmtl ADVSS00_material_153
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_82oda.png
+newmtl ADVSS00_material_154
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_85oda.png
+newmtl ADVSS00_material_155
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_96.png
+newmtl ADVSS00_material_156
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_97.png
+newmtl ADVSS00_material_157
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_mado2.png
+newmtl ADVSS00_material_158
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st3_oda63.png
+newmtl ADVSS00_material_159
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st_f07.png
+newmtl ADVSS00_material_160
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st_green02.png
+newmtl ADVSS00_material_161
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st_green13.png
+newmtl ADVSS00_material_162
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st_green14.png
+newmtl ADVSS00_material_163
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st_oda44.png
+newmtl ADVSS00_material_164
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st_tex01.png
+newmtl ADVSS00_material_165
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd st_tex01_2.png
+newmtl ADVSS00_material_166
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd sukimaa_kabe14.png
+newmtl ADVSS00_material_167
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd sukimaa_kabe3.png
+newmtl ADVSS00_material_168
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd sukimaa_mado11.png
+newmtl ADVSS00_material_169
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd twtkabe64.png
+newmtl ADVSS00_material_170
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd uradoor.png
+newmtl ADVSS00_material_171
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd uradoor2.png
+newmtl ADVSS00_material_172
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd w_1.png
+newmtl ADVSS00_material_173
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd wshadow_oda.png
+newmtl ADVSS00_material_174
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+map_Kd shellkasa01.png
