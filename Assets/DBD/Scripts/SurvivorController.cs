@@ -337,7 +337,7 @@ public class SurvivorController : NetworkBehaviour
     // Server RPCs — Repair
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     void BeginRepairServerRpc(ulong genNetId)
     {
         if (!NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(genNetId, out var netObj)) return;
@@ -345,7 +345,7 @@ public class SurvivorController : NetworkBehaviour
         isRepairing.Value = true;
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     void EndRepairServerRpc(ulong genNetId)
     {
         if (genNetId != 0 && NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(genNetId, out var netObj))
@@ -357,7 +357,7 @@ public class SurvivorController : NetworkBehaviour
     // Server RPCs — Unhook
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     void BeginUnhookServerRpc(ulong survivorNetId)
     {
         isUnhooking.Value = true;
@@ -388,7 +388,7 @@ public class SurvivorController : NetworkBehaviour
     // Server RPCs — Heal
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     void BeginHealServerRpc(ulong targetNetId)
     {
         isHealing.Value = true;
@@ -396,7 +396,7 @@ public class SurvivorController : NetworkBehaviour
         healCoroutine = StartCoroutine(HealRoutine(targetNetId));
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     void CancelHealServerRpc()
     {
         if (healCoroutine != null) StopCoroutine(healCoroutine);
@@ -426,7 +426,7 @@ public class SurvivorController : NetworkBehaviour
     // Server RPCs — State
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void HitServerRpc()
     {
         if (state.Value == SurvivorState.Dead || state.Value == SurvivorState.Escaped) return;
@@ -454,14 +454,14 @@ public class SurvivorController : NetworkBehaviour
     [ClientRpc]
     void HitClientRpc() { if (IsOwner) CancelAllInteractionsOwner(); }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void HookServerRpc()
     {
         state.Value = SurvivorState.Hooked;
         isBeingCarried.Value = false;
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void UnhookServerRpc()
     {
         if (state.Value != SurvivorState.Hooked) return;
@@ -472,7 +472,7 @@ public class SurvivorController : NetworkBehaviour
         if (TryGetComponent<NetworkTransform>(out var nt)) nt.enabled = true;
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     void StruggleServerRpc()
     {
         if (state.Value != SurvivorState.Hooked) return;
@@ -485,7 +485,7 @@ public class SurvivorController : NetworkBehaviour
         }
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     void SetCrouchServerRpc(bool val) => isCrouching.Value = val;
 
     public void SetCarried(bool carried)

@@ -66,7 +66,7 @@ public class GameManager : NetworkBehaviour
         totalSurvivors++;
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void ReportGeneratorRepairedServerRpc()
     {
         if (!IsServer) return;

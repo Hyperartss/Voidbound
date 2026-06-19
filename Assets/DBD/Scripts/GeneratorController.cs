@@ -113,7 +113,7 @@ public class GeneratorController : NetworkBehaviour
     // Server RPCs
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void StartRepairServerRpc(ulong playerId)
     {
         if (isRepaired.Value)
@@ -134,7 +134,7 @@ public class GeneratorController : NetworkBehaviour
         }
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void StopRepairServerRpc(ulong playerId)
     {
         if (repairingPlayers.Remove(playerId))
@@ -144,7 +144,7 @@ public class GeneratorController : NetworkBehaviour
         }
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void KickServerRpc()
     {
         if (isRepaired.Value) return;

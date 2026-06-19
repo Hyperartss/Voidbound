@@ -39,12 +39,13 @@ public class PlayerSpawner : NetworkBehaviour
 
         if (LobbyPersistentData.HasLobbyData)
         {
-            Debug.Log("[PlayerSpawner] Spawning players using lobby persistent data.");
+            Debug.Log($"[PlayerSpawner] Spawning using lobby data for {NetworkManager.Singleton.ConnectedClientsList.Count} clients.");
             foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
             {
                 ulong cid = client.ClientId;
                 if (LobbyPersistentData.Selections.TryGetValue(cid, out var config))
                 {
+                    Debug.Log($"[PlayerSpawner] Client {cid}: killer={config.IsKiller}, charIdx={config.CharacterIndex}");
                     if (config.IsKiller)
                     {
                         killerClientId = cid;
@@ -57,6 +58,7 @@ public class PlayerSpawner : NetworkBehaviour
                 }
                 else
                 {
+                    Debug.LogWarning($"[PlayerSpawner] No lobby config for client {cid}, spawning survivor.");
                     SpawnSurvivor(cid, 0);
                 }
             }

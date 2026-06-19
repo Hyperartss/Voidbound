@@ -14,6 +14,16 @@ public class NetworkBootstrapper : MonoBehaviour
     void Awake()
     {
         var nm = GetComponent<NetworkManager>();
+
+        // If a NetworkManager singleton already exists (e.g. Lobby NM persisted),
+        // destroy this duplicate GameObject so the connections stay intact.
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton != nm)
+        {
+            Debug.Log("[NetworkBootstrapper] NetworkManager singleton already exists — destroying duplicate.");
+            Destroy(gameObject);
+            return;
+        }
+
         var transport = GetComponent<UnityTransport>();
 
         if (nm == null)

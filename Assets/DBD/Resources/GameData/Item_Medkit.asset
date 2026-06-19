@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d2f1f33bd5e42242ba0a6519460b34d, type: 3}
+  m_Name: Item_Medkit
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemName: Med-Kit
+  description: A basic medkit for healing yourself or others.
+  category: 0
+  icon: {fileID: 0}
+  worldPrefab: {fileID: 0}
+  rarityTier: 0
+  maxCharges: 24
+  bloodpointCost: 3000
+  shardCost: 2000
+  isFree: 0

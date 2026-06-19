@@ -88,7 +88,7 @@ public class ExitGate : NetworkBehaviour
     }
 
     // Called by survivor holding E near gate
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void StartOpenServerRpc(ulong playerId)
     {
         if (isOpen.Value) return;
@@ -104,7 +104,7 @@ public class ExitGate : NetworkBehaviour
     }
 
     // Called when survivor walks away or releases E
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void StopOpenServerRpc(ulong playerId)
     {
         if (activatingPlayerId != playerId) return;

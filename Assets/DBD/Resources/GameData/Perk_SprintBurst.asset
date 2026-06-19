@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73ca945ae7fb233459c24fabc7c307ea, type: 3}
+  m_Name: Perk_SprintBurst
+  m_EditorClassIdentifier: Assembly-CSharp::PerkData
+  perkName: Sprint Burst
+  description: Break into a sprint when injured.
+  allowedRole: 1
+  icon: {fileID: 0}
+  tier1Description: Sprint for 2 seconds.
+  tier2Description: Sprint for 3 seconds.
+  tier3Description: Sprint for 4 seconds.

@@ -1,0 +1,306 @@
+using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public enum LobbyState { MainMenu, Queue, CharacterSelect, Starting }
+
+public class LobbyManager : MonoBehaviour
+{
+    public static LobbyManager Instance { get; private set; }
+
+    [Header("Settings")]
+    public int maxPlayers = 5;
+    public string gameSceneName = "TestMap";
+
+    [Header("Catalog (assign in inspector)")]
+    public List<KillerData> availableKillers = new List<KillerData>();
+    public List<SurvivorData> availableSurvivors = new List<SurvivorData>();
+    public List<ItemData> availableItems = new List<ItemData>();
+    public List<PerkData> availablePerks = new List<PerkData>();
+    public List<SkinData> availableSkins = new List<SkinData>();
+
+    [HideInInspector] public LobbyState lobbyState = LobbyState.MainMenu;
+
+    private Dictionary<ulong, bool> _readyStates = new Dictionary<ulong, bool>();
+    private Dictionary<ulong, CharacterRole> _roles = new Dictionary<ulong, CharacterRole>();
+    private Dictionary<ulong, int> _charIndices = new Dictionary<ulong, int>();
+
+    private const string MsgToggleReady = "Lobby_ToggleReady";
+    private const string MsgSelectChar = "Lobby_SelectChar";
+    private const string MsgStartGame = "Lobby_StartGame";
+    private const string MsgStateSync = "Lobby_StateSync";
+    private const string MsgSetRole = "Lobby_SetRole";
+
+    void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+
+        if (availableKillers.Count == 0 && availableSurvivors.Count == 0)
+        {
+            LoadCatalogsFromResources();
+        }
+    }
+
+    private void LoadCatalogsFromResources()
+    {
+        if (Resources.LoadAll<KillerData>("GameData") is { Length: > 0 } killers)
+            availableKillers = new List<KillerData>(killers);
+        if (Resources.LoadAll<SurvivorData>("GameData") is { Length: > 0 } survivors)
+            availableSurvivors = new List<SurvivorData>(survivors);
+        if (Resources.LoadAll<ItemData>("GameData") is { Length: > 0 } items)
+            availableItems = new List<ItemData>(items);
+        if (Resources.LoadAll<PerkData>("GameData") is { Length: > 0 } perks)
+            availablePerks = new List<PerkData>(perks);
+        if (Resources.LoadAll<SkinData>("GameData") is { Length: > 0 } skins)
+            availableSkins = new List<SkinData>(skins);
+        Debug.Log($"[LobbyManager] Loaded catalogs from Resources: {availableKillers.Count} killers, {availableSurvivors.Count} survivors, {availableItems.Count} items, {availablePerks.Count} perks, {availableSkins.Count} skins");
+    }
+
+    void Start()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm != null)
+        {
+            nm.OnClientConnectedCallback += OnClientConnected;
+            nm.OnClientDisconnectCallback += OnClientDisconnect;
+        }
+    }
+
+    public void RegisterMessageHandlers()
+    {
+        var cm = NetworkManager.Singleton?.CustomMessagingManager;
+        if (cm == null) return;
+        cm.RegisterNamedMessageHandler(MsgToggleReady, HandleToggleReady);
+        cm.RegisterNamedMessageHandler(MsgSelectChar, HandleSelectCharacter);
+        cm.RegisterNamedMessageHandler(MsgStartGame, HandleStartGame);
+        cm.RegisterNamedMessageHandler(MsgStateSync, HandleStateSync);
+        cm.RegisterNamedMessageHandler(MsgSetRole, HandleSetRole);
+
+        var startHandler = FindFirstObjectByType<LobbyStartHandler>();
+        if (startHandler != null) startHandler.RegisterMessageHandlers();
+    }
+
+    void OnDestroy()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm != null)
+        {
+            nm.OnClientConnectedCallback -= OnClientConnected;
+            nm.OnClientDisconnectCallback -= OnClientDisconnect;
+        }
+    }
+
+    void OnClientConnected(ulong clientId)
+    {
+        if (!NetworkManager.Singleton.IsServer) return;
+        _readyStates[clientId] = false;
+        _roles[clientId] = CharacterRole.Survivor;
+        _charIndices[clientId] = 0;
+
+        SyncFullStateToClient(clientId);
+    }
+
+    void OnClientDisconnect(ulong clientId)
+    {
+        _readyStates.Remove(clientId);
+        _roles.Remove(clientId);
+        _charIndices.Remove(clientId);
+    }
+
+    void SyncFullStateToClient(ulong targetId)
+    {
+        var writer = new FastBufferWriter(1024, Unity.Collections.Allocator.Temp);
+        var ids = new List<ulong>(_roles.Keys);
+        writer.WriteValueSafe(ids.Count);
+        foreach (var id in ids)
+        {
+            writer.WriteValueSafe(id);
+            writer.WriteValueSafe((int)_roles[id]);
+            writer.WriteValueSafe(_charIndices.TryGetValue(id, out int ci) ? ci : 0);
+            writer.WriteValueSafe(_readyStates.TryGetValue(id, out bool r) && r);
+        }
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgStateSync, targetId, writer, NetworkDelivery.ReliableFragmentedSequenced);
+    }
+
+    void HandleStateSync(ulong senderId, FastBufferReader reader)
+    {
+        if (!reader.TryBeginRead(4)) return;
+        reader.ReadValueSafe(out int count);
+        _readyStates.Clear();
+        _roles.Clear();
+        _charIndices.Clear();
+        for (int i = 0; i < count; i++)
+        {
+            reader.ReadValueSafe(out ulong cid);
+            reader.ReadValueSafe(out int role);
+            reader.ReadValueSafe(out int charIdx);
+            reader.ReadValueSafe(out bool ready);
+            _roles[cid] = (CharacterRole)role;
+            _charIndices[cid] = charIdx;
+            _readyStates[cid] = ready;
+        }
+    }
+
+    void HandleToggleReady(ulong senderId, FastBufferReader reader)
+    {
+        if (!NetworkManager.Singleton.IsServer) return;
+        if (_readyStates.ContainsKey(senderId))
+        {
+            _readyStates[senderId] = !_readyStates[senderId];
+            BroadcastPlayerState(senderId);
+        }
+    }
+
+    void HandleSelectCharacter(ulong senderId, FastBufferReader reader)
+    {
+        if (!NetworkManager.Singleton.IsServer) return;
+        if (reader.TryBeginRead(4))
+        {
+            reader.ReadValueSafe(out int charIdx);
+            _charIndices[senderId] = charIdx;
+            BroadcastPlayerState(senderId);
+        }
+    }
+
+    void HandleSetRole(ulong senderId, FastBufferReader reader)
+    {
+        if (!NetworkManager.Singleton.IsServer) return;
+        if (reader.TryBeginRead(1))
+        {
+            reader.ReadValueSafe(out int role);
+            // 0=Killer, 1=Survivor, 2=Spectator
+            if (role == 0 && !_roles.ContainsValue(CharacterRole.Killer))
+                _roles[senderId] = CharacterRole.Killer;
+            else if (role == 1)
+                _roles[senderId] = CharacterRole.Survivor;
+            else if (role == 2)
+                _roles[senderId] = CharacterRole.Spectator;
+            BroadcastPlayerState(senderId);
+        }
+    }
+
+    void HandleStartGame(ulong senderId, FastBufferReader reader)
+    {
+        if (!NetworkManager.Singleton.IsServer) return;
+        if (lobbyState == LobbyState.Starting) return;
+        lobbyState = LobbyState.Starting;
+
+        var selections = new Dictionary<ulong, LobbyPersistentData.PlayerConfig>();
+        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+        {
+            ulong cid = client.ClientId;
+            int idx = _charIndices.TryGetValue(cid, out int i) ? i : 0;
+            bool isKiller = _roles.TryGetValue(cid, out var r) && r == CharacterRole.Killer;
+            selections[cid] = new LobbyPersistentData.PlayerConfig
+            {
+                IsKiller = isKiller,
+                CharacterIndex = idx
+            };
+        }
+        LobbyPersistentData.Set(selections);
+
+        var writer = new FastBufferWriter(1024, Unity.Collections.Allocator.Temp);
+        writer.WriteValueSafe(selections.Count);
+        foreach (var kvp in selections)
+        {
+            writer.WriteValueSafe(kvp.Key);
+            writer.WriteValueSafe(kvp.Value.IsKiller);
+            writer.WriteValueSafe(kvp.Value.CharacterIndex);
+        }
+        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+        {
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(
+                "Lobby_StartBroadcast", client.ClientId, writer, NetworkDelivery.ReliableFragmentedSequenced);
+        }
+
+        NetworkManager.Singleton.SceneManager.LoadScene(gameSceneName, LoadSceneMode.Single);
+    }
+
+    void BroadcastPlayerState(ulong changedClientId)
+    {
+        var writer = new FastBufferWriter(1024, Unity.Collections.Allocator.Temp);
+        var ids = new List<ulong>(_roles.Keys);
+        writer.WriteValueSafe(ids.Count);
+        foreach (var id in ids)
+        {
+            writer.WriteValueSafe(id);
+            writer.WriteValueSafe((int)_roles[id]);
+            writer.WriteValueSafe(_charIndices.TryGetValue(id, out int ci) ? ci : 0);
+            writer.WriteValueSafe(_readyStates.TryGetValue(id, out bool r) && r);
+        }
+
+        foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+        {
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(
+                MsgStateSync, client.ClientId, writer, NetworkDelivery.ReliableFragmentedSequenced);
+        }
+    }
+
+    // ── Public API called by LobbyUI ──
+
+    public void SendToggleReady()
+    {
+        var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgToggleReady,
+            NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
+    }
+
+    public void SendSelectCharacter(int characterIndex)
+    {
+        var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
+        writer.WriteValueSafe(characterIndex);
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgSelectChar,
+            NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
+    }
+
+    public void SendStartGame()
+    {
+        var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgStartGame,
+            NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
+    }
+
+    public void SendSetRole(int role)
+    {
+        var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
+        writer.WriteValueSafe(role);
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgSetRole,
+            NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
+    }
+
+    // ── Queries ──
+
+    public bool IsKiller(ulong clientId) =>
+        _roles.TryGetValue(clientId, out var r) && r == CharacterRole.Killer;
+
+    public bool AllPlayersReady()
+    {
+        foreach (var kvp in _readyStates)
+        {
+            if (!kvp.Value) return false;
+        }
+        return _readyStates.Count >= 1;
+    }
+
+    public bool IsReady(ulong clientId) =>
+        _readyStates.TryGetValue(clientId, out bool r) && r;
+
+    public int GetCharacterIndex(ulong clientId) =>
+        _charIndices.TryGetValue(clientId, out int i) ? i : 0;
+
+    public string GetRoleString(ulong clientId)
+    {
+        if (_roles.TryGetValue(clientId, out var r))
+        {
+            if (r == CharacterRole.Killer) return "KILLER";
+            if (r == CharacterRole.Spectator) return "SPECTATOR";
+            return "SURVIVOR";
+        }
+        return "SPECTATOR";
+    }
+
+    public int GetPlayerCount() =>
+        NetworkManager.Singleton?.ConnectedClientsIds.Count ?? 0;
+}

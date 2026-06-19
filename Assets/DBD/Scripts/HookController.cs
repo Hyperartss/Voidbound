@@ -94,7 +94,7 @@ public class HookController : NetworkBehaviour
     // Hook a Survivor
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void HookSurvivorServerRpc(ulong survivorNetId)
     {
         if (isOccupied.Value) { Debug.LogWarning("[Hook] Already occupied."); return; }
@@ -151,7 +151,7 @@ public class HookController : NetworkBehaviour
     // Unhook (by teammate)
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void UnhookSurvivorServerRpc()
     {
         if (!isOccupied.Value || hookedSurvivor == null) return;
@@ -168,7 +168,7 @@ public class HookController : NetworkBehaviour
     // Struggle
     // ────────────────────────────────────────────────────
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void StruggleServerRpc()
     {
         if (stage.Value != HookStage.SecondHook || !isOccupied.Value || hookedSurvivor == null) return;
