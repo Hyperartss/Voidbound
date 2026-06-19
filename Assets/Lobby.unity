@@ -1111,10 +1111,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a02f48b8c804b2a42a75f7346313b7fe, type: 2}
   availableSurvivors:
   - {fileID: 11400000, guid: d0ee48a7f283b2548a7586ad6df35027, type: 2}
-  availableItems:
-  - {fileID: 11400000, guid: 1f2e40e37fd1b8c49bb1eb722524b2b9, type: 2}
-  - {fileID: 11400000, guid: 4dcdc857f3f289d4caf34ca8fa9c8a77, type: 2}
-  - {fileID: 11400000, guid: 011121da8f6b1444aaceacd40829f9cb, type: 2}
+  availableItems: []
   availablePerks: []
   availableSkins: []
   lobbyState: 0
@@ -1304,7 +1301,7 @@ MonoBehaviour:
   NetworkManagerExpanded: 0
   NetworkConfig:
     ProtocolVersion: 0
-    NetworkTransport: {fileID: 0}
+    NetworkTransport: {fileID: 1605511608}
     PlayerPrefab: {fileID: 0}
     Prefabs:
       NetworkPrefabsLists:

@@ -1556,7 +1556,7 @@ GameObject:
   - component: {fileID: 4618363297196524384}
   - component: {fileID: 7639748122271446252}
   m_Layer: 0
-  m_Name: Killer
+  m_Name: KillerBase
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

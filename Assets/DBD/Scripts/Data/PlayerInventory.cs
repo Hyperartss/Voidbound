@@ -57,13 +57,6 @@ public class PlayerInventory
             if (!inv.ownedSkins.Contains(sk.skinName)) { inv.ownedSkins.Add(sk.skinName); dirty = true; }
         }
 
-        // Legacy fallback names (for items not in Resources)
-        if (!inv.ownedKillers.Contains("DefaultKiller")) { inv.ownedKillers.Add("DefaultKiller"); dirty = true; }
-        if (!inv.ownedSurvivors.Contains("DefaultSurvivor")) { inv.ownedSurvivors.Add("DefaultSurvivor"); dirty = true; }
-        if (!inv.ownedItems.Contains("Empty")) { inv.ownedItems.Add("Empty"); dirty = true; }
-        if (!inv.ownedPerks.Contains("Empty")) { inv.ownedPerks.Add("Empty"); dirty = true; }
-        if (!inv.ownedSkins.Contains("DefaultKiller_Skin")) { inv.ownedSkins.Add("DefaultKiller_Skin"); dirty = true; }
-        if (!inv.ownedSkins.Contains("DefaultSurvivor_Skin")) { inv.ownedSkins.Add("DefaultSurvivor_Skin"); dirty = true; }
         if (inv.bloodpoints < 0) { inv.bloodpoints = 0; dirty = true; }
         if (inv.shards < 0) { inv.shards = 0; dirty = true; }
         if (dirty) inv.Save();
@@ -128,12 +121,7 @@ public class PlayerInventory
         return new PlayerInventory
         {
             bloodpoints = 50000,
-            shards = 1000,
-            ownedKillers = new List<string> { "DefaultKiller" },
-            ownedSurvivors = new List<string> { "DefaultSurvivor" },
-            ownedItems = new List<string> { "Empty" },
-            ownedPerks = new List<string> { "Empty" },
-            ownedSkins = new List<string> { "DefaultKiller_Skin", "DefaultSurvivor_Skin" }
+            shards = 1000
         };
     }
 }

@@ -373,7 +373,7 @@ GameObject:
   - component: {fileID: 208110110031860224}
   - component: {fileID: 4596866394255243321}
   m_Layer: 0
-  m_Name: Survivor
+  m_Name: SurvivorBase
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

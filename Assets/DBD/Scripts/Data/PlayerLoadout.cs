@@ -39,17 +39,17 @@ public class PlayerLoadout
         {
             killerLoadout = new LoadoutSlot
             {
-                characterName = "Carnage",
-                skinName = "DefaultKiller_Skin",
-                itemName = "Empty",
-                perkNames = new string[] { "Empty", "Empty", "Empty", "Empty" }
+                characterName = "",
+                skinName = "",
+                itemName = "",
+                perkNames = new string[] { "", "", "", "" }
             },
             survivorLoadout = new LoadoutSlot
             {
-                characterName = "Void Survivor",
-                skinName = "DefaultSurvivor_Skin",
-                itemName = "Empty",
-                perkNames = new string[] { "Empty", "Empty", "Empty", "Empty" }
+                characterName = "",
+                skinName = "",
+                itemName = "",
+                perkNames = new string[] { "", "", "", "" }
             }
         };
     }
