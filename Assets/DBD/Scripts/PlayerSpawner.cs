@@ -1,12 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
 
-/// <summary>
-/// Attach to the same GameObject as NetworkManager.
-/// Assign killerPrefab, survivorPrefab, spawnPoints in inspector.
-/// First client to connect becomes the killer; all subsequent are survivors.
-/// Or, if transitioned from Lobby, spawns using the lobby configuration.
-/// </summary>
 public class PlayerSpawner : NetworkBehaviour
 {
     public static PlayerSpawner Instance { get; private set; }
@@ -26,6 +20,7 @@ public class PlayerSpawner : NetworkBehaviour
     private ulong killerClientId = ulong.MaxValue;
     private int survivorSpawnIndex = 0;
     private bool isListeningToConnections = false;
+    private bool hasSpawned = false;
 
     void Awake()
     {
@@ -37,10 +32,27 @@ public class PlayerSpawner : NetworkBehaviour
     {
         if (!IsServer) return;
 
+        NetworkManager.SceneManager.OnSceneEvent += OnSceneEvent;
+    }
+
+    void OnSceneEvent(SceneEvent sceneEvent)
+    {
+        if (sceneEvent.SceneEventType == SceneEventType.LoadEventCompleted)
+        {
+            NetworkManager.SceneManager.OnSceneEvent -= OnSceneEvent;
+            SpawnAllPlayers();
+        }
+    }
+
+    void SpawnAllPlayers()
+    {
+        if (hasSpawned) return;
+        hasSpawned = true;
+
         if (LobbyPersistentData.HasLobbyData)
         {
-            Debug.Log($"[PlayerSpawner] Spawning using lobby data for {NetworkManager.Singleton.ConnectedClientsList.Count} clients.");
-            foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
+            Debug.Log($"[PlayerSpawner] Spawning using lobby data for {NetworkManager.ConnectedClientsList.Count} clients.");
+            foreach (var client in NetworkManager.ConnectedClientsList)
             {
                 ulong cid = client.ClientId;
                 if (LobbyPersistentData.Selections.TryGetValue(cid, out var config))
@@ -69,13 +81,10 @@ public class PlayerSpawner : NetworkBehaviour
             NetworkManager.OnClientConnectedCallback += OnClientConnected;
             isListeningToConnections = true;
 
-            // Spawn for any client already connected (like the local Host)
             foreach (var client in NetworkManager.ConnectedClientsList)
             {
                 if (client.PlayerObject == null)
-                {
                     OnClientConnected(client.ClientId);
-                }
             }
         }
     }
@@ -83,10 +92,9 @@ public class PlayerSpawner : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         if (!IsServer) return;
+        NetworkManager.SceneManager.OnSceneEvent -= OnSceneEvent;
         if (isListeningToConnections && NetworkManager != null)
-        {
             NetworkManager.OnClientConnectedCallback -= OnClientConnected;
-        }
     }
 
     void OnClientConnected(ulong clientId)
@@ -95,13 +103,9 @@ public class PlayerSpawner : NetworkBehaviour
         if (isKiller) killerClientId = clientId;
 
         if (isKiller)
-        {
             SpawnKiller(clientId, 0);
-        }
         else
-        {
             SpawnSurvivor(clientId, 0);
-        }
     }
 
     void SpawnKiller(ulong clientId, int characterIndex)
@@ -110,9 +114,7 @@ public class PlayerSpawner : NetworkBehaviour
         if (killerCharacterPrefabs != null && characterIndex >= 0 && characterIndex < killerCharacterPrefabs.Length)
         {
             if (killerCharacterPrefabs[characterIndex] != null)
-            {
                 prefab = killerCharacterPrefabs[characterIndex];
-            }
         }
 
         if (prefab == null)
@@ -143,9 +145,7 @@ public class PlayerSpawner : NetworkBehaviour
         if (survivorCharacterPrefabs != null && characterIndex >= 0 && characterIndex < survivorCharacterPrefabs.Length)
         {
             if (survivorCharacterPrefabs[characterIndex] != null)
-            {
                 prefab = survivorCharacterPrefabs[characterIndex];
-            }
         }
 
         if (prefab == null)
@@ -174,7 +174,6 @@ public class PlayerSpawner : NetworkBehaviour
 
         netObj.SpawnAsPlayerObject(clientId, true);
 
-        // Register survivor with GameManager
         if (GameManager.Instance != null)
             GameManager.Instance.RegisterSurvivor();
 

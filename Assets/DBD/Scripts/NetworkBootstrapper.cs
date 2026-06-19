@@ -16,11 +16,12 @@ public class NetworkBootstrapper : MonoBehaviour
         var nm = GetComponent<NetworkManager>();
 
         // If a NetworkManager singleton already exists (e.g. Lobby NM persisted),
-        // destroy this duplicate GameObject so the connections stay intact.
+        // disable this NM's NetworkManager so it doesn't overwrite the singleton,
+        // but keep the GameObject active so in-scene NetworkObjects register properly.
         if (NetworkManager.Singleton != null && NetworkManager.Singleton != nm)
         {
-            Debug.Log("[NetworkBootstrapper] NetworkManager singleton already exists — destroying duplicate.");
-            Destroy(gameObject);
+            Debug.Log("[NetworkBootstrapper] NetworkManager singleton already exists — disabling duplicate.");
+            nm.enabled = false;
             return;
         }
 
