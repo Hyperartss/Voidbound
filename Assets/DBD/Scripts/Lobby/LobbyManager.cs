@@ -66,6 +66,7 @@ public class LobbyManager : MonoBehaviour
             nm.OnClientConnectedCallback += OnClientConnected;
             nm.OnClientDisconnectCallback += OnClientDisconnect;
         }
+        RegisterMessageHandlers();
     }
 
     public void RegisterMessageHandlers()
@@ -94,6 +95,7 @@ public class LobbyManager : MonoBehaviour
 
     void OnClientConnected(ulong clientId)
     {
+        RegisterMessageHandlers();
         if (!NetworkManager.Singleton.IsServer) return;
         _readyStates[clientId] = false;
         _roles[clientId] = CharacterRole.Survivor;
@@ -151,6 +153,8 @@ public class LobbyManager : MonoBehaviour
             _readyStates[senderId] = !_readyStates[senderId];
             BroadcastPlayerState(senderId);
         }
+        if (AllPlayersReady() && HasBothRoles())
+            SendStartGame();
     }
 
     void HandleSelectCharacter(ulong senderId, FastBufferReader reader)
@@ -240,8 +244,13 @@ public class LobbyManager : MonoBehaviour
 
     // ── Public API called by LobbyUI ──
 
+    private bool CanSend() =>
+        NetworkManager.Singleton != null &&
+        NetworkManager.Singleton.CustomMessagingManager != null;
+
     public void SendToggleReady()
     {
+        if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgToggleReady,
             NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
@@ -249,6 +258,7 @@ public class LobbyManager : MonoBehaviour
 
     public void SendSelectCharacter(int characterIndex)
     {
+        if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         writer.WriteValueSafe(characterIndex);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgSelectChar,
@@ -257,6 +267,7 @@ public class LobbyManager : MonoBehaviour
 
     public void SendStartGame()
     {
+        if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgStartGame,
             NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
@@ -264,6 +275,7 @@ public class LobbyManager : MonoBehaviour
 
     public void SendSetRole(int role)
     {
+        if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         writer.WriteValueSafe(role);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgSetRole,
@@ -282,6 +294,17 @@ public class LobbyManager : MonoBehaviour
             if (!kvp.Value) return false;
         }
         return _readyStates.Count >= 1;
+    }
+
+    public bool HasBothRoles()
+    {
+        bool hasKiller = false, hasSurvivor = false;
+        foreach (var r in _roles.Values)
+        {
+            if (r == CharacterRole.Killer) hasKiller = true;
+            else if (r == CharacterRole.Survivor) hasSurvivor = true;
+        }
+        return hasKiller && hasSurvivor;
     }
 
     public bool IsReady(ulong clientId) =>

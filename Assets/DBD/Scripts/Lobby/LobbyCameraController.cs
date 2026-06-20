@@ -2,39 +2,49 @@ using UnityEngine;
 
 public class LobbyCameraController : MonoBehaviour
 {
-    [Header("Camera Targets (assign empty GameObjects in the scene)")]
-    public Transform mainMenuTarget;
-    public Transform storeTarget;
-    public Transform characterSelectTarget;
-
-    [Header("Settings")]
     public float moveSpeed = 3f;
     public float rotateSpeed = 3f;
 
-    private Transform _target;
+    [Header("Scene Transforms (assigned at runtime)")]
+    public Transform targetBase;
+    public Transform targetShop;
+    public Transform targetInventory;
+
     private Camera _cam;
+    private Vector3 _targetPos;
+    private Quaternion _targetRot;
+    private bool _hasTarget;
 
     void Start()
     {
         _cam = GetComponent<Camera>();
-        if (mainMenuTarget != null)
-            SnapTo(mainMenuTarget);
+        var t = _cam.transform;
+        _targetPos = t.position;
+        _targetRot = t.rotation;
+        _hasTarget = true;
     }
 
     void Update()
     {
-        if (_target == null) return;
-        _cam.transform.position = Vector3.Lerp(_cam.transform.position, _target.position, Time.deltaTime * moveSpeed);
-        _cam.transform.rotation = Quaternion.Lerp(_cam.transform.rotation, _target.rotation, Time.deltaTime * rotateSpeed);
+        if (!_hasTarget) return;
+        _cam.transform.position = Vector3.Lerp(_cam.transform.position, _targetPos, Time.deltaTime * moveSpeed);
+        _cam.transform.rotation = Quaternion.Lerp(_cam.transform.rotation, _targetRot, Time.deltaTime * rotateSpeed);
     }
 
-    public void MoveToMainMenu() => _target = mainMenuTarget;
-    public void MoveToStore() => _target = storeTarget;
-    public void MoveToCharacterSelect() => _target = characterSelectTarget;
-
-    void SnapTo(Transform t)
+    public void MoveTo(Vector3 position, Quaternion rotation)
     {
-        _cam.transform.position = t.position;
-        _cam.transform.rotation = t.rotation;
+        _targetPos = position;
+        _targetRot = rotation;
+        _hasTarget = true;
+    }
+
+    public void MoveToBase() { MoveToTarget(targetBase); }
+    public void MoveToShop() { MoveToTarget(targetShop); }
+    public void MoveToInventory() { MoveToTarget(targetInventory); }
+
+    private void MoveToTarget(Transform t)
+    {
+        if (t == null) return;
+        MoveTo(t.position, t.rotation);
     }
 }

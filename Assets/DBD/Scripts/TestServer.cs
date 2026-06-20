@@ -12,6 +12,8 @@ public class QuickConnect : MonoBehaviour
 
     void Start()
     {
+        if (NetworkManager.Singleton == null) return;
+
         NetworkManager.Singleton.OnClientConnectedCallback += id =>
         {
             statusMessage = $"Client {id} connected.";
@@ -27,6 +29,8 @@ public class QuickConnect : MonoBehaviour
 
     void OnGUI()
     {
+        if (NetworkManager.Singleton == null) return;
+
         GUILayout.BeginArea(new Rect(10, 10, 250, 220));
         GUILayout.BeginVertical(GUI.skin.box);
 

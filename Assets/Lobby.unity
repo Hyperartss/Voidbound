@@ -1107,10 +1107,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LobbyManager
   maxPlayers: 5
   gameSceneName: TestMap
-  availableKillers:
-  - {fileID: 11400000, guid: a02f48b8c804b2a42a75f7346313b7fe, type: 2}
-  availableSurvivors:
-  - {fileID: 11400000, guid: d0ee48a7f283b2548a7586ad6df35027, type: 2}
+  availableKillers: []
+  availableSurvivors: []
   availableItems: []
   availablePerks: []
   availableSkins: []
