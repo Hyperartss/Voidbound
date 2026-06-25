@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Survivor_Hunk
   m_EditorClassIdentifier: Assembly-CSharp::SurvivorData
   characterName: Hunk
-  description: Little is known of this Umbrella specialist, aside from his silent
-    demeanor and cold efficiency in combat situations.
+  description: W.I.P
   role: 1
   characterIndex: 0
   characterPrefab: {fileID: 2057489382636182495, guid: 7b5ce273aaa99494bb19f269c735c859, type: 3}
@@ -23,9 +22,9 @@ MonoBehaviour:
   bloodpointCost: 0
   shardCost: 0
   isFree: 1
-  walkSpeed: 4
-  sprintSpeed: 6
-  crouchSpeed: 2
+  walkSpeed: 2.3
+  sprintSpeed: 4
+  crouchSpeed: 1.1
   injuredSpeedMultiplier: 0.7
   repairSpeedMultiplier: 1
   healSpeedMultiplier: 1.05

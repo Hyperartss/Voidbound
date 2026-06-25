@@ -65,6 +65,22 @@ public class LobbyManager : MonoBehaviour
         {
             nm.OnClientConnectedCallback += OnClientConnected;
             nm.OnClientDisconnectCallback += OnClientDisconnect;
+
+            if (nm.IsServer)
+            {
+                foreach (var client in nm.ConnectedClientsList)
+                {
+                    ulong clientId = client.ClientId;
+                    if (!_readyStates.ContainsKey(clientId))
+                        _readyStates[clientId] = false;
+                    if (!_roles.ContainsKey(clientId))
+                        _roles[clientId] = CharacterRole.Survivor;
+                    if (!_charIndices.ContainsKey(clientId))
+                        _charIndices[clientId] = 0;
+
+                    SyncFullStateToClient(clientId);
+                }
+            }
         }
         RegisterMessageHandlers();
     }
@@ -113,6 +129,7 @@ public class LobbyManager : MonoBehaviour
 
     void SyncFullStateToClient(ulong targetId)
     {
+        if (targetId == NetworkManager.Singleton.LocalClientId) return;
         var writer = new FastBufferWriter(1024, Unity.Collections.Allocator.Temp);
         var ids = new List<ulong>(_roles.Keys);
         writer.WriteValueSafe(ids.Count);
@@ -148,11 +165,8 @@ public class LobbyManager : MonoBehaviour
     void HandleToggleReady(ulong senderId, FastBufferReader reader)
     {
         if (!NetworkManager.Singleton.IsServer) return;
-        if (_readyStates.ContainsKey(senderId))
-        {
-            _readyStates[senderId] = !_readyStates[senderId];
-            BroadcastPlayerState(senderId);
-        }
+        _readyStates[senderId] = !_readyStates.TryGetValue(senderId, out bool r) || !r;
+        BroadcastPlayerState(senderId);
         if (AllPlayersReady() && HasBothRoles())
             SendStartGame();
     }
@@ -171,7 +185,7 @@ public class LobbyManager : MonoBehaviour
     void HandleSetRole(ulong senderId, FastBufferReader reader)
     {
         if (!NetworkManager.Singleton.IsServer) return;
-        if (reader.TryBeginRead(1))
+        if (reader.TryBeginRead(4))
         {
             reader.ReadValueSafe(out int role);
             // 0=Killer, 1=Survivor, 2=Spectator
@@ -183,11 +197,18 @@ public class LobbyManager : MonoBehaviour
                 _roles[senderId] = CharacterRole.Spectator;
             BroadcastPlayerState(senderId);
         }
+        if (AllPlayersReady() && HasBothRoles())
+            SendStartGame();
     }
 
     void HandleStartGame(ulong senderId, FastBufferReader reader)
     {
         if (!NetworkManager.Singleton.IsServer) return;
+        StartGame();
+    }
+
+    private void StartGame()
+    {
         if (lobbyState == LobbyState.Starting) return;
         lobbyState = LobbyState.Starting;
 
@@ -215,6 +236,7 @@ public class LobbyManager : MonoBehaviour
         }
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
+            if (client.ClientId == NetworkManager.Singleton.LocalClientId) continue;
             NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(
                 "Lobby_StartBroadcast", client.ClientId, writer, NetworkDelivery.ReliableFragmentedSequenced);
         }
@@ -237,6 +259,7 @@ public class LobbyManager : MonoBehaviour
 
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
+            if (client.ClientId == NetworkManager.Singleton.LocalClientId) continue;
             NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(
                 MsgStateSync, client.ClientId, writer, NetworkDelivery.ReliableFragmentedSequenced);
         }
@@ -250,6 +273,15 @@ public class LobbyManager : MonoBehaviour
 
     public void SendToggleReady()
     {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+        {
+            var serverClientId = NetworkManager.Singleton.LocalClientId;
+            _readyStates[serverClientId] = !_readyStates.TryGetValue(serverClientId, out bool r) || !r;
+            BroadcastPlayerState(serverClientId);
+            if (AllPlayersReady() && HasBothRoles())
+                SendStartGame();
+            return;
+        }
         if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgToggleReady,
@@ -258,6 +290,13 @@ public class LobbyManager : MonoBehaviour
 
     public void SendSelectCharacter(int characterIndex)
     {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+        {
+            var serverClientId = NetworkManager.Singleton.LocalClientId;
+            _charIndices[serverClientId] = characterIndex;
+            BroadcastPlayerState(serverClientId);
+            return;
+        }
         if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         writer.WriteValueSafe(characterIndex);
@@ -267,6 +306,11 @@ public class LobbyManager : MonoBehaviour
 
     public void SendStartGame()
     {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+        {
+            StartGame();
+            return;
+        }
         if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgStartGame,
@@ -275,6 +319,22 @@ public class LobbyManager : MonoBehaviour
 
     public void SendSetRole(int role)
     {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+        {
+            var serverClientId = NetworkManager.Singleton.LocalClientId;
+            // 0=Killer, 1=Survivor, 2=Spectator
+            if (role == 0 && !_roles.ContainsValue(CharacterRole.Killer))
+                _roles[serverClientId] = CharacterRole.Killer;
+            else if (role == 1)
+                _roles[serverClientId] = CharacterRole.Survivor;
+            else if (role == 2)
+                _roles[serverClientId] = CharacterRole.Spectator;
+            BroadcastPlayerState(serverClientId);
+
+            if (AllPlayersReady() && HasBothRoles())
+                SendStartGame();
+            return;
+        }
         if (!CanSend()) return;
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         writer.WriteValueSafe(role);

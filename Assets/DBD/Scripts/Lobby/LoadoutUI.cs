@@ -146,17 +146,18 @@ public class LoadoutUI : MonoBehaviour
 
             var bg = new Rect(rx, ry, cw, ch);
 
-            if (!owned) { var prev = GUI.color; GUI.color = new Color(0.5f, 0.5f, 0.5f, 0.6f); GUI.DrawTexture(bg, _cardBg); GUI.color = prev; }
-            else GUI.DrawTexture(bg, selected ? _cardFg : _cardBg);
+            if (selected) GUI.DrawTexture(bg, _cardFg);
+            else if (!owned) { var prev = GUI.color; GUI.color = new Color(0.5f, 0.5f, 0.5f, 0.6f); GUI.DrawTexture(bg, _cardBg); GUI.color = prev; }
+            else GUI.DrawTexture(bg, _cardBg);
             if (cd.portrait != null)
                 GUI.DrawTexture(new Rect(rx + 8 * s, ry + 8 * s, cw - 16 * s, ch - 55 * s), cd.portrait.texture, ScaleMode.ScaleToFit);
 
             GUI.Label(new Rect(rx, ry + ch - 28 * s, cw, 28 * s),
-                owned ? cd.characterName : $"{cd.characterName}\n???",
+                cd.characterName,
                 selected ? _cardSelText : _cardText);
             if (GUI.Button(bg, GUIContent.none, GUIStyle.none))
             {
-                if (!selected && owned && loadout != null)
+                if (!selected && loadout != null)
                     loadout.EquipCharacter(role, cd.characterName);
             }
         }

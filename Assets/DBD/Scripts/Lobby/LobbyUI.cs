@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 public class LobbyUI : MonoBehaviour
@@ -138,7 +139,18 @@ public class LobbyUI : MonoBehaviour
         GUILayout.Label($"Players: {cnt}", _qPlayer);
         GUILayout.FlexibleSpace();
         if (GUILayout.Button("LEAVE QUEUE", _qLeave))
-        { _inQueue = false; _localReady = false; _selIdx = -1; }
+        {
+            _inQueue = false;
+            _localReady = false;
+            _selIdx = -1;
+            if (LobbyManager.Instance != null && NetworkManager.Singleton != null)
+            {
+                var myId = NetworkManager.Singleton.LocalClientId;
+                if (LobbyManager.Instance.IsReady(myId))
+                    LobbyManager.Instance.SendToggleReady();
+                LobbyManager.Instance.SendSetRole(2);
+            }
+        }
         GUILayout.Space(16 * s);
     }
 
