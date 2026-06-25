@@ -12,6 +12,7 @@ public class GameUI : MonoBehaviour
     private string _localItem = "KEY";
     private string _localAddon = "AMULET";
     private string[] _localPerks = { "FACE", "HAND", "CUFF", "GLYPH" };
+    private float _lastS;
 
     void Awake()
     {
@@ -55,6 +56,7 @@ public class GameUI : MonoBehaviour
             normal = { background = _slotBg, textColor = new Color(0.9f, 0.9f, 0.9f) },
             fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter
         };
+        ApplyScale(Screen.height / 1080f);
     }
 
     Texture2D MakeTex(Color c)
@@ -72,6 +74,7 @@ public class GameUI : MonoBehaviour
     void OnGUI()
     {
         float s = Screen.height / 1080f;
+        if (Mathf.Abs(s - _lastS) > 0.001f) { _lastS = s; ApplyScale(s); }
 
         // ── Center logo ──
         Rect logoRect = new Rect(Screen.width / 2f - 300 * s, Screen.height / 2f - 220 * s, 600 * s, 440 * s);
@@ -188,5 +191,16 @@ public class GameUI : MonoBehaviour
             GUILayout.Space(6 * s);
         }
         GUILayout.FlexibleSpace();
+    }
+
+    void ApplyScale(float s)
+    {
+        int si(int v) => Mathf.RoundToInt(v * s);
+        _logoStyle.fontSize = si(32);
+        _taglineStyle.fontSize = si(14);
+        _counterStyle.fontSize = si(13); _counterStyle.padding = new RectOffset(si(14), si(14), si(4), si(4));
+        _playerNameStyle.fontSize = si(12); _playerNameStyle.padding = new RectOffset(si(8), si(4), si(2), si(2));
+        _playerDeadStyle.fontSize = si(12); _playerDeadStyle.padding = new RectOffset(si(8), si(4), si(2), si(2));
+        _slotStyle.fontSize = si(10);
     }
 }

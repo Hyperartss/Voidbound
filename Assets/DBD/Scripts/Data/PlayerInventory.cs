@@ -34,29 +34,6 @@ public class PlayerInventory
     private static void EnsureDefaults(PlayerInventory inv)
     {
         bool dirty = false;
-
-        // Auto-own any character assets found in Resources
-        foreach (var k in Resources.LoadAll<KillerData>("GameData"))
-        {
-            if (!inv.ownedKillers.Contains(k.characterName)) { inv.ownedKillers.Add(k.characterName); dirty = true; }
-        }
-        foreach (var s in Resources.LoadAll<SurvivorData>("GameData"))
-        {
-            if (!inv.ownedSurvivors.Contains(s.characterName)) { inv.ownedSurvivors.Add(s.characterName); dirty = true; }
-        }
-        foreach (var it in Resources.LoadAll<ItemData>("GameData"))
-        {
-            if (!inv.ownedItems.Contains(it.itemName)) { inv.ownedItems.Add(it.itemName); dirty = true; }
-        }
-        foreach (var p in Resources.LoadAll<PerkData>("GameData"))
-        {
-            if (!inv.ownedPerks.Contains(p.perkName)) { inv.ownedPerks.Add(p.perkName); dirty = true; }
-        }
-        foreach (var sk in Resources.LoadAll<SkinData>("GameData"))
-        {
-            if (!inv.ownedSkins.Contains(sk.skinName)) { inv.ownedSkins.Add(sk.skinName); dirty = true; }
-        }
-
         if (inv.bloodpoints < 0) { inv.bloodpoints = 0; dirty = true; }
         if (inv.shards < 0) { inv.shards = 0; dirty = true; }
         if (dirty) inv.Save();
@@ -120,8 +97,8 @@ public class PlayerInventory
         }
         return new PlayerInventory
         {
-            bloodpoints = 50000,
-            shards = 1000
+            bloodpoints = 0,
+            shards = 0
         };
     }
 }

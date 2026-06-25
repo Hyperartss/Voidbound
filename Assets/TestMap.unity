@@ -577,6 +577,8 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   killerPrefab: {fileID: 7964141324375575247, guid: 56b349de034305b488113395f4d31bda, type: 3}
   survivorPrefab: {fileID: 2057489382636182495, guid: 88feac87e8f960847a57ebfac2d965ad, type: 3}
+  killerCharacterPrefabs: []
+  survivorCharacterPrefabs: []
   killerSpawnPoint: {fileID: 1587054264}
   survivorSpawnPoints:
   - {fileID: 814287651}

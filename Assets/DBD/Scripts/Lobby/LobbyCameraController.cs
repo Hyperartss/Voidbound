@@ -5,11 +5,6 @@ public class LobbyCameraController : MonoBehaviour
     public float moveSpeed = 3f;
     public float rotateSpeed = 3f;
 
-    [Header("Scene Transforms (assigned at runtime)")]
-    public Transform targetBase;
-    public Transform targetShop;
-    public Transform targetInventory;
-
     private Camera _cam;
     private Vector3 _targetPos;
     private Quaternion _targetRot;
@@ -38,13 +33,15 @@ public class LobbyCameraController : MonoBehaviour
         _hasTarget = true;
     }
 
-    public void MoveToBase() { MoveToTarget(targetBase); }
-    public void MoveToShop() { MoveToTarget(targetShop); }
-    public void MoveToInventory() { MoveToTarget(targetInventory); }
+    public void MoveToBase() { MoveToTarget("CamPos3"); }
+    public void MoveToShop() { MoveToTarget("CamPos1"); }
+    public void MoveToInventory() { MoveToTarget("CamPos2"); }
 
-    private void MoveToTarget(Transform t)
+    private void MoveToTarget(string name)
     {
-        if (t == null) return;
+        var go = GameObject.Find(name);
+        if (go == null) return;
+        var t = go.transform;
         MoveTo(t.position, t.rotation);
     }
 }
