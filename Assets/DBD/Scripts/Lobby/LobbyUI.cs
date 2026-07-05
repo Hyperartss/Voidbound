@@ -92,6 +92,21 @@ public class LobbyUI : MonoBehaviour
         GUI.DrawTexture(new Rect(16 * s, 44 * s, 260 * s - 32 * s, 1), _goldLine);
         GUILayout.Space(6 * s);
 
+        // If not connected, show host/join prompt
+        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+        {
+            GUILayout.Space(6 * s);
+            GUILayout.Label("NOT CONNECTED", _statusStyle);
+            GUILayout.Space(4 * s);
+            if (GUILayout.Button("HOST GAME", _bottomStyle))
+                NetworkManager.Singleton.StartHost();
+            GUILayout.Space(3 * s);
+            if (GUILayout.Button("JOIN GAME", _bottomStyle))
+                NetworkManager.Singleton.StartClient();
+            GUILayout.FlexibleSpace();
+            return;
+        }
+
         string lbl = _navOpen ? "\u25BC  PLAY" : "\u25BA  PLAY";
         if (GUILayout.Button(lbl, _playStyle)) _navOpen = !_navOpen;
 

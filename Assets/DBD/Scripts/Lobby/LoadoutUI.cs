@@ -158,7 +158,10 @@ public class LoadoutUI : MonoBehaviour
             if (GUI.Button(bg, GUIContent.none, GUIStyle.none))
             {
                 if (!selected && loadout != null)
+                {
                     loadout.EquipCharacter(role, cd.characterName);
+                    LobbyManager.Instance?.SendSelectCharacter(i);
+                }
             }
         }
         GUILayout.Space(baseY + ((catalog.Count - 1) / perRow + 1) * (ch + gap));

@@ -31,6 +31,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8517294876430844094}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6493072078816784069
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5359878709965342437}
+  m_Layer: 0
+  m_Name: Cam
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5359878709965342437
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6493072078816784069}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 2.492, z: 0.172}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8517294876430844094}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7964141324375575247
 GameObject:
   m_ObjectHideFlags: 0
@@ -69,6 +100,7 @@ Transform:
   m_Children:
   - {fileID: 5000478869235973528}
   - {fileID: 6094581009713137535}
+  - {fileID: 5359878709965342437}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!95 &1779674562983141758
@@ -80,8 +112,8 @@ Animator:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7964141324375575247}
   m_Enabled: 1
-  m_Avatar: {fileID: 9000000, guid: c89e1baf102b6394698f481743573022, type: 3}
-  m_Controller: {fileID: 9100000, guid: 3ca212e357918c343bc1989f35a8a089, type: 2}
+  m_Avatar: {fileID: 9000000, guid: fe1560159b78da1408d1f5818307b61b, type: 3}
+  m_Controller: {fileID: 9100000, guid: 9b8ad5aae330aa8458fcecc91137ee1e, type: 2}
   m_CullingMode: 1
   m_UpdateMode: 0
   m_ApplyRootMotion: 1
@@ -235,7 +267,7 @@ MonoBehaviour:
   hookRange: 3
   shoulderMountPoint: {fileID: 6094581009713137535}
   carryOffset: {x: 0.4, y: 0, z: 0.3}
-  firstPersonCameraMount: {fileID: 0}
+  firstPersonCameraMount: {fileID: 5359878709965342437}
   fieldOfView: 90
   isCarrying:
     UpdateTraits:
@@ -265,7 +297,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::KillerAnimator
   ShowTopMostFoldoutHeaderGroup: 1
-  animator: {fileID: 0}
+  animator: {fileID: 1779674562983141758}
   networkAnimator: {fileID: 0}
   speedParam: Speed
   carryParam: IsCarrying

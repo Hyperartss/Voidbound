@@ -10,8 +10,9 @@ public static class LobbyPersistentData
     /// <summary>Per-client configuration chosen in the lobby.</summary>
     public struct PlayerConfig
     {
-        public bool IsKiller;
-        public int  CharacterIndex;
+        public bool   IsKiller;
+        public int    CharacterIndex;
+        public string CharacterName;
     }
 
     /// <summary>True when lobby data has been set and not yet cleared.</summary>

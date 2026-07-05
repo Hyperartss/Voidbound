@@ -22,10 +22,12 @@ public class LobbyStartHandler : MonoBehaviour
             reader.ReadValueSafe(out ulong cid);
             reader.ReadValueSafe(out bool isKiller);
             reader.ReadValueSafe(out int charIdx);
+            reader.ReadValueSafe(out string charName);
             selections[cid] = new LobbyPersistentData.PlayerConfig
             {
                 IsKiller = isKiller,
-                CharacterIndex = charIdx
+                CharacterIndex = charIdx,
+                CharacterName = charName
             };
         }
         LobbyPersistentData.Set(selections);

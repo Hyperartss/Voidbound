@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -5,13 +6,9 @@ public class PlayerSpawner : NetworkBehaviour
 {
     public static PlayerSpawner Instance { get; private set; }
 
-    [Header("Prefabs (Fallbacks)")]
+    [Header("Fallback Prefabs")]
     public GameObject killerPrefab;
     public GameObject survivorPrefab;
-
-    [Header("Character Prefabs")]
-    public GameObject[] killerCharacterPrefabs;
-    public GameObject[] survivorCharacterPrefabs;
 
     [Header("Spawn Points")]
     public Transform killerSpawnPoint;
@@ -22,10 +19,23 @@ public class PlayerSpawner : NetworkBehaviour
     private bool isListeningToConnections = false;
     private bool hasSpawned = false;
 
+    private Dictionary<string, CharacterData> _charByName;
+
     void Awake()
     {
         if (Instance != null) { Destroy(gameObject); return; }
         Instance = this;
+
+        LoadCharacterCatalog();
+    }
+
+    private void LoadCharacterCatalog()
+    {
+        _charByName = new Dictionary<string, CharacterData>();
+        foreach (var k in Resources.LoadAll<KillerData>("GameData"))
+            _charByName[k.characterName] = k;
+        foreach (var s in Resources.LoadAll<SurvivorData>("GameData"))
+            _charByName[s.characterName] = s;
     }
 
     public override void OnNetworkSpawn()
@@ -57,21 +67,21 @@ public class PlayerSpawner : NetworkBehaviour
                 ulong cid = client.ClientId;
                 if (LobbyPersistentData.Selections.TryGetValue(cid, out var config))
                 {
-                    Debug.Log($"[PlayerSpawner] Client {cid}: killer={config.IsKiller}, charIdx={config.CharacterIndex}");
+                    Debug.Log($"[PlayerSpawner] Client {cid}: killer={config.IsKiller}, char='{config.CharacterName}'");
                     if (config.IsKiller)
                     {
                         killerClientId = cid;
-                        SpawnKiller(cid, config.CharacterIndex);
+                        SpawnKiller(cid, config.CharacterName);
                     }
                     else
                     {
-                        SpawnSurvivor(cid, config.CharacterIndex);
+                        SpawnSurvivor(cid, config.CharacterName);
                     }
                 }
                 else
                 {
                     Debug.LogWarning($"[PlayerSpawner] No lobby config for client {cid}, spawning survivor.");
-                    SpawnSurvivor(cid, 0);
+                    SpawnSurvivor(cid, "");
                 }
             }
         }
@@ -103,23 +113,28 @@ public class PlayerSpawner : NetworkBehaviour
         if (isKiller) killerClientId = clientId;
 
         if (isKiller)
-            SpawnKiller(clientId, 0);
+            SpawnKiller(clientId, "");
         else
-            SpawnSurvivor(clientId, 0);
+            SpawnSurvivor(clientId, "");
     }
 
-    void SpawnKiller(ulong clientId, int characterIndex)
+    private GameObject ResolvePrefab(string characterName, bool isKiller)
     {
-        GameObject prefab = killerPrefab;
-        if (killerCharacterPrefabs != null && characterIndex >= 0 && characterIndex < killerCharacterPrefabs.Length)
-        {
-            if (killerCharacterPrefabs[characterIndex] != null)
-                prefab = killerCharacterPrefabs[characterIndex];
-        }
+        if (!string.IsNullOrEmpty(characterName) &&
+            _charByName.TryGetValue(characterName, out var cd) &&
+            cd.characterPrefab != null)
+            return cd.characterPrefab;
+
+        return isKiller ? killerPrefab : survivorPrefab;
+    }
+
+    void SpawnKiller(ulong clientId, string characterName)
+    {
+        GameObject prefab = ResolvePrefab(characterName, true);
 
         if (prefab == null)
         {
-            Debug.LogError("[PlayerSpawner] killerPrefab is not assigned!");
+            Debug.LogError("[PlayerSpawner] No killer prefab available!");
             return;
         }
 
@@ -139,18 +154,13 @@ public class PlayerSpawner : NetworkBehaviour
         Debug.Log($"[PlayerSpawner] Spawned KILLER for client {clientId} using prefab '{prefab.name}'");
     }
 
-    void SpawnSurvivor(ulong clientId, int characterIndex)
+    void SpawnSurvivor(ulong clientId, string characterName)
     {
-        GameObject prefab = survivorPrefab;
-        if (survivorCharacterPrefabs != null && characterIndex >= 0 && characterIndex < survivorCharacterPrefabs.Length)
-        {
-            if (survivorCharacterPrefabs[characterIndex] != null)
-                prefab = survivorCharacterPrefabs[characterIndex];
-        }
+        GameObject prefab = ResolvePrefab(characterName, false);
 
         if (prefab == null)
         {
-            Debug.LogError("[PlayerSpawner] survivorPrefab is not assigned!");
+            Debug.LogError("[PlayerSpawner] No survivor prefab available!");
             return;
         }
 

@@ -25,6 +25,7 @@ public class LobbyManager : MonoBehaviour
     private Dictionary<ulong, bool> _readyStates = new Dictionary<ulong, bool>();
     private Dictionary<ulong, CharacterRole> _roles = new Dictionary<ulong, CharacterRole>();
     private Dictionary<ulong, int> _charIndices = new Dictionary<ulong, int>();
+    private int _pendingRole = -1;
 
     private const string MsgToggleReady = "Lobby_ToggleReady";
     private const string MsgSelectChar = "Lobby_SelectChar";
@@ -74,7 +75,7 @@ public class LobbyManager : MonoBehaviour
                     if (!_readyStates.ContainsKey(clientId))
                         _readyStates[clientId] = false;
                     if (!_roles.ContainsKey(clientId))
-                        _roles[clientId] = CharacterRole.Survivor;
+                        _roles[clientId] = CharacterRole.Spectator;
                     if (!_charIndices.ContainsKey(clientId))
                         _charIndices[clientId] = 0;
 
@@ -87,8 +88,19 @@ public class LobbyManager : MonoBehaviour
 
     public void RegisterMessageHandlers()
     {
-        var cm = NetworkManager.Singleton?.CustomMessagingManager;
-        if (cm == null) return;
+        var nm = NetworkManager.Singleton;
+        if (nm == null)
+        {
+            LogDebug("[RegisterMessageHandlers] NetworkManager.Singleton is null");
+            return;
+        }
+        var cm = nm.CustomMessagingManager;
+        if (cm == null)
+        {
+            LogDebug("[RegisterMessageHandlers] CustomMessagingManager is null");
+            return;
+        }
+        LogDebug($"[RegisterMessageHandlers] Registering handlers. IsServer={nm.IsServer}, ClientId={nm.LocalClientId}");
         cm.RegisterNamedMessageHandler(MsgToggleReady, HandleToggleReady);
         cm.RegisterNamedMessageHandler(MsgSelectChar, HandleSelectCharacter);
         cm.RegisterNamedMessageHandler(MsgStartGame, HandleStartGame);
@@ -111,11 +123,19 @@ public class LobbyManager : MonoBehaviour
 
     void OnClientConnected(ulong clientId)
     {
+        LogDebug($"[OnClientConnected] Client connected: {clientId}. IsServer={NetworkManager.Singleton.IsServer}");
         RegisterMessageHandlers();
         if (!NetworkManager.Singleton.IsServer) return;
         _readyStates[clientId] = false;
-        _roles[clientId] = CharacterRole.Survivor;
         _charIndices[clientId] = 0;
+        if (_pendingRole >= 0)
+        {
+            _roles[clientId] = (CharacterRole)_pendingRole;
+            LogDebug($"[OnClientConnected] Applied pending role {_roles[clientId]} to client {clientId}");
+            _pendingRole = -1;
+        }
+        else
+            _roles[clientId] = CharacterRole.Spectator;
 
         SyncFullStateToClient(clientId);
     }
@@ -147,6 +167,7 @@ public class LobbyManager : MonoBehaviour
     {
         if (!reader.TryBeginRead(4)) return;
         reader.ReadValueSafe(out int count);
+        LogDebug($"[HandleStateSync] Received state sync from {senderId}. Count={count}");
         _readyStates.Clear();
         _roles.Clear();
         _charIndices.Clear();
@@ -159,6 +180,7 @@ public class LobbyManager : MonoBehaviour
             _roles[cid] = (CharacterRole)role;
             _charIndices[cid] = charIdx;
             _readyStates[cid] = ready;
+            LogDebug($"  Player {cid}: Role={_roles[cid]}, Ready={_readyStates[cid]}");
         }
     }
 
@@ -166,8 +188,12 @@ public class LobbyManager : MonoBehaviour
     {
         if (!NetworkManager.Singleton.IsServer) return;
         _readyStates[senderId] = !_readyStates.TryGetValue(senderId, out bool r) || !r;
+        LogDebug($"[HandleToggleReady] Player {senderId} ready set to {_readyStates[senderId]}");
         BroadcastPlayerState(senderId);
-        if (AllPlayersReady() && HasBothRoles())
+        bool allReady = AllPlayersReady();
+        bool bothRoles = HasBothRoles();
+        LogDebug($"[HandleToggleReady] AllPlayersReady={allReady}, HasBothRoles={bothRoles}");
+        if (allReady && bothRoles)
             SendStartGame();
     }
 
@@ -188,6 +214,7 @@ public class LobbyManager : MonoBehaviour
         if (reader.TryBeginRead(4))
         {
             reader.ReadValueSafe(out int role);
+            LogDebug($"[HandleSetRole] Player {senderId} requested role {role}");
             // 0=Killer, 1=Survivor, 2=Spectator
             if (role == 0 && !_roles.ContainsValue(CharacterRole.Killer))
                 _roles[senderId] = CharacterRole.Killer;
@@ -197,7 +224,10 @@ public class LobbyManager : MonoBehaviour
                 _roles[senderId] = CharacterRole.Spectator;
             BroadcastPlayerState(senderId);
         }
-        if (AllPlayersReady() && HasBothRoles())
+        bool allReady = AllPlayersReady();
+        bool bothRoles = HasBothRoles();
+        LogDebug($"[HandleSetRole] AllPlayersReady={allReady}, HasBothRoles={bothRoles}");
+        if (allReady && bothRoles)
             SendStartGame();
     }
 
@@ -209,6 +239,7 @@ public class LobbyManager : MonoBehaviour
 
     private void StartGame()
     {
+        LogDebug("[StartGame] Starting match...");
         if (lobbyState == LobbyState.Starting) return;
         lobbyState = LobbyState.Starting;
 
@@ -218,21 +249,28 @@ public class LobbyManager : MonoBehaviour
             ulong cid = client.ClientId;
             int idx = _charIndices.TryGetValue(cid, out int i) ? i : 0;
             bool isKiller = _roles.TryGetValue(cid, out var r) && r == CharacterRole.Killer;
+            string charName = "";
+            if (isKiller && idx >= 0 && idx < availableKillers.Count)
+                charName = availableKillers[idx].characterName;
+            else if (!isKiller && idx >= 0 && idx < availableSurvivors.Count)
+                charName = availableSurvivors[idx].characterName;
             selections[cid] = new LobbyPersistentData.PlayerConfig
             {
                 IsKiller = isKiller,
-                CharacterIndex = idx
+                CharacterIndex = idx,
+                CharacterName = charName
             };
         }
         LobbyPersistentData.Set(selections);
 
-        var writer = new FastBufferWriter(1024, Unity.Collections.Allocator.Temp);
+        var writer = new FastBufferWriter(2048, Unity.Collections.Allocator.Temp);
         writer.WriteValueSafe(selections.Count);
         foreach (var kvp in selections)
         {
             writer.WriteValueSafe(kvp.Key);
             writer.WriteValueSafe(kvp.Value.IsKiller);
             writer.WriteValueSafe(kvp.Value.CharacterIndex);
+            writer.WriteValueSafe(kvp.Value.CharacterName ?? "");
         }
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
         {
@@ -273,16 +311,25 @@ public class LobbyManager : MonoBehaviour
 
     public void SendToggleReady()
     {
+        LogDebug($"[SendToggleReady] Called. IsServer={NetworkManager.Singleton?.IsServer}");
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
         {
             var serverClientId = NetworkManager.Singleton.LocalClientId;
             _readyStates[serverClientId] = !_readyStates.TryGetValue(serverClientId, out bool r) || !r;
+            LogDebug($"[SendToggleReady] Server toggled own ready state to {_readyStates[serverClientId]}");
             BroadcastPlayerState(serverClientId);
-            if (AllPlayersReady() && HasBothRoles())
+            bool allReady = AllPlayersReady();
+            bool bothRoles = HasBothRoles();
+            LogDebug($"[SendToggleReady] AllPlayersReady={allReady}, HasBothRoles={bothRoles}");
+            if (allReady && bothRoles)
                 SendStartGame();
             return;
         }
-        if (!CanSend()) return;
+        if (!CanSend())
+        {
+            LogDebug("[SendToggleReady] Cannot send, CanSend() is false");
+            return;
+        }
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgToggleReady,
             NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
@@ -317,8 +364,11 @@ public class LobbyManager : MonoBehaviour
             NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
     }
 
+    public void SetPendingRole(int role) { _pendingRole = role; }
+
     public void SendSetRole(int role)
     {
+        LogDebug($"[SendSetRole] Called with role {role}. IsServer={NetworkManager.Singleton?.IsServer}");
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
         {
             var serverClientId = NetworkManager.Singleton.LocalClientId;
@@ -331,11 +381,18 @@ public class LobbyManager : MonoBehaviour
                 _roles[serverClientId] = CharacterRole.Spectator;
             BroadcastPlayerState(serverClientId);
 
-            if (AllPlayersReady() && HasBothRoles())
+            bool allReady = AllPlayersReady();
+            bool bothRoles = HasBothRoles();
+            LogDebug($"[SendSetRole] AllPlayersReady={allReady}, HasBothRoles={bothRoles}");
+            if (allReady && bothRoles)
                 SendStartGame();
             return;
         }
-        if (!CanSend()) return;
+        if (!CanSend())
+        {
+            LogDebug("[SendSetRole] Cannot send, CanSend() is false");
+            return;
+        }
         var writer = new FastBufferWriter(4, Unity.Collections.Allocator.Temp);
         writer.WriteValueSafe(role);
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MsgSetRole,
@@ -349,22 +406,38 @@ public class LobbyManager : MonoBehaviour
 
     public bool AllPlayersReady()
     {
+        int queuingPlayersCount = 0;
         foreach (var kvp in _readyStates)
         {
-            if (!kvp.Value) return false;
+            ulong clientId = kvp.Key;
+            if (_roles.TryGetValue(clientId, out var role) &&
+                (role == CharacterRole.Killer || role == CharacterRole.Survivor))
+            {
+                if (!kvp.Value)
+                {
+                    LogDebug($"[AllPlayersReady] Player {clientId} (Role={role}) is NOT ready.");
+                    return false;
+                }
+                queuingPlayersCount++;
+            }
         }
-        return _readyStates.Count >= 1;
+        bool result = queuingPlayersCount >= 1;
+        LogDebug($"[AllPlayersReady] Result={result} (queuingPlayersCount={queuingPlayersCount})");
+        return result;
     }
 
     public bool HasBothRoles()
     {
         bool hasKiller = false, hasSurvivor = false;
-        foreach (var r in _roles.Values)
+        foreach (var kvp in _roles)
         {
-            if (r == CharacterRole.Killer) hasKiller = true;
-            else if (r == CharacterRole.Survivor) hasSurvivor = true;
+            if (kvp.Value == CharacterRole.Killer) hasKiller = true;
+            else if (kvp.Value == CharacterRole.Survivor) hasSurvivor = true;
+            LogDebug($"[HasBothRoles] Player {kvp.Key} Role={kvp.Value}");
         }
-        return hasKiller && hasSurvivor;
+        bool result = hasKiller && hasSurvivor;
+        LogDebug($"[HasBothRoles] Result={result} (hasKiller={hasKiller}, hasSurvivor={hasSurvivor})");
+        return result;
     }
 
     public bool IsReady(ulong clientId) =>
@@ -386,4 +459,14 @@ public class LobbyManager : MonoBehaviour
 
     public int GetPlayerCount() =>
         NetworkManager.Singleton?.ConnectedClientsIds.Count ?? 0;
+
+    private static void LogDebug(string msg)
+    {
+        Debug.Log(msg);
+        try
+        {
+            System.IO.File.AppendAllText("lobby_debug.txt", $"[{System.DateTime.Now:HH:mm:ss}] {msg}\n");
+        }
+        catch {}
+    }
 }
