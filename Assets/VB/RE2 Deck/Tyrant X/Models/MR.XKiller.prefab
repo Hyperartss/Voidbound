@@ -78,6 +78,7 @@ GameObject:
   - component: {fileID: 6846893989361755079}
   - component: {fileID: 4618363297196524384}
   - component: {fileID: 7639748122271446252}
+  - component: {fileID: 577747896144924984}
   m_Layer: 0
   m_Name: MR.XKiller
   m_TagString: Untagged
@@ -298,7 +299,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::KillerAnimator
   ShowTopMostFoldoutHeaderGroup: 1
   animator: {fileID: 1779674562983141758}
-  networkAnimator: {fileID: 0}
+  networkAnimator: {fileID: 577747896144924984}
   speedParam: Speed
   carryParam: IsCarrying
   attackTrigger: Attack
@@ -306,6 +307,26 @@ MonoBehaviour:
   hookTrigger: Hook
   genKickTrigger: GenKick
   speedSmoothTime: 0.1
+--- !u!114 &577747896144924984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7964141324375575247}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0727d5ae3244e3b569694d3912374, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Components.NetworkAnimator
+  ShowTopMostFoldoutHeaderGroup: 1
+  NetworkAnimatorExpanded: 0
+  AuthorityMode: 0
+  m_Animator: {fileID: 1779674562983141758}
+  TransitionStateInfoList: []
+  AnimatorParameterEntries:
+    ParameterEntries: []
+  AnimatorParametersExpanded: 0
 --- !u!1001 &6261890611685556465
 PrefabInstance:
   m_ObjectHideFlags: 0

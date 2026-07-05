@@ -737,7 +737,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 0}
+    m_TransformParent: {fileID: 2043947153}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalScale.x
@@ -745,23 +745,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.1
+      value: 0.10000001
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.1
+      value: 0.10000001
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -22.82217
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -10.13204
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalRotation.w
@@ -773,7 +773,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
       propertyPath: m_LocalRotation.z
@@ -1106,7 +1106,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LobbyManager
   maxPlayers: 5
-  gameSceneName: TestMap
+  availableMaps:
+  - RPD
   availableKillers:
   - {fileID: 11400000, guid: 224479484cdad3143bf8209a2903872c, type: 2}
   availableSurvivors:
@@ -1130,6 +1131,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!4 &1025235660 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ab8a89a63f27fe54d8cec277466a0beb, type: 3}
+  m_PrefabInstance: {fileID: 259456730}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1199882893
 GameObject:
   m_ObjectHideFlags: 1
@@ -2179,6 +2185,7 @@ Transform:
   m_Children:
   - {fileID: 1610324853}
   - {fileID: 432432461}
+  - {fileID: 1025235660}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
@@ -2194,4 +2201,3 @@ SceneRoots:
   - {fileID: 2043947153}
   - {fileID: 1605511611}
   - {fileID: 851989462}
-  - {fileID: 259456730}

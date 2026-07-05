@@ -78,6 +78,14 @@ public class SurvivorController : NetworkBehaviour
     private Coroutine unhookCoroutine;
     private Coroutine healCoroutine;
 
+    // ── Carried camera ──
+    [Header("Carried Camera")]
+    [Tooltip("Camera offset from survivor when being carried (killer-shoulder view)")]
+    public Vector3 carriedCameraOffset = new Vector3(0f, 0.6f, -0.5f);
+    private bool _carriedCamera;
+    private CameraController _camCtrl;
+    private bool _camCtrlWasEnabled;
+
     void Awake() => cc = GetComponent<CharacterController>();
 
     public override void OnNetworkSpawn()
@@ -93,6 +101,7 @@ public class SurvivorController : NetworkBehaviour
         isRepairing.OnValueChanged += (p, n) => { if (!n) UnlockPosition(); };
         isUnhooking.OnValueChanged += (p, n) => { if (!n) UnlockPosition(); };
         isHealing.OnValueChanged   += (p, n) => { if (!n) UnlockPosition(); };
+        isBeingCarried.OnValueChanged += OnBeingCarriedChanged;
     }
 
     public override void OnNetworkDespawn()
@@ -120,6 +129,8 @@ public class SurvivorController : NetworkBehaviour
         if (mouse    == null) mouse    = Mouse.current;
         if (keyboard == null || mouse == null) return;
 
+        if (_carriedCamera) return; // no manual movement while carried
+
         switch (state.Value)
         {
             case SurvivorState.Alive:
@@ -137,6 +148,42 @@ public class SurvivorController : NetworkBehaviour
 
         if (cc != null && cc.enabled)
             networkVelocity.Value = new Vector3(cc.velocity.x, 0f, cc.velocity.z);
+    }
+
+    void LateUpdate()
+    {
+        if (!IsOwner || !_carriedCamera || cam == null) return;
+
+        // Position camera relative to survivor (who is on killer's shoulder)
+        cam.transform.position = transform.position
+            + transform.right * carriedCameraOffset.x
+            + transform.up * carriedCameraOffset.y
+            + transform.forward * carriedCameraOffset.z;
+        cam.transform.LookAt(transform.position + Vector3.up * 0.5f);
+    }
+
+    void OnBeingCarriedChanged(bool prev, bool next)
+    {
+        if (!IsOwner) return;
+        if (cam == null) cam = Camera.main;
+        if (cam == null) return;
+
+        if (next)
+        {
+            _camCtrl = cam.GetComponent<CameraController>();
+            if (_camCtrl != null)
+            {
+                _camCtrlWasEnabled = _camCtrl.enabled;
+                _camCtrl.enabled = false;
+            }
+            _carriedCamera = true;
+        }
+        else
+        {
+            _carriedCamera = false;
+            if (_camCtrl != null)
+                _camCtrl.enabled = _camCtrlWasEnabled;
+        }
     }
 
     // ────────────────────────────────────────────────────

@@ -134,17 +134,18 @@ public class KillerController : NetworkBehaviour
 
     void Update()
     {
-        if (!IsOwner) return;
+        if (IsOwner)
+        {
+            if (keyboard == null) keyboard = Keyboard.current;
+            if (mouse    == null) mouse    = Mouse.current;
+            if (keyboard == null || mouse == null) return;
 
-        if (keyboard == null) keyboard = Keyboard.current;
-        if (mouse    == null) mouse    = Mouse.current;
-        if (keyboard == null || mouse == null) return;
-
-        HandleCursorLock();
-        HandleFirstPersonLook();
-        HandleMovement();
-        HandleAttackOrPickup();   // Left Click
-        HandleHookOrDrop();       // Space (near hook = hook, else = nothing)
+            HandleCursorLock();
+            HandleFirstPersonLook();
+            HandleMovement();
+            HandleAttackOrPickup();   // Left Click
+            HandleHookOrDrop();       // Space (near hook = hook, else = nothing)
+        }
         UpdateCarryPosition();
     }
 
@@ -295,6 +296,9 @@ public class KillerController : NetworkBehaviour
         isCarrying.Value  = true;
         currentAction.Value = KillerAction.Carrying;
 
+        if (netObj.TryGetComponent<SurvivorController>(out var surv))
+            surv.SetCarried(true);
+
         PickUpClientRpc(survivorNetId);
     }
 
@@ -310,8 +314,7 @@ public class KillerController : NetworkBehaviour
 
     void UpdateCarryPosition()
     {
-        // Server drives position; NetworkTransform is disabled so we set it manually
-        if (!IsServer) return;
+        // All clients drive position from local carryAnchor (child of killer's transform)
         if (!isCarrying.Value || carriedNetObj == null || carryAnchor == null) return;
 
         carriedNetObj.transform.position = carryAnchor.position;

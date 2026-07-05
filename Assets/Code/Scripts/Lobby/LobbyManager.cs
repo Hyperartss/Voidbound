@@ -11,7 +11,7 @@ public class LobbyManager : MonoBehaviour
 
     [Header("Settings")]
     public int maxPlayers = 5;
-    public string gameSceneName = "TestMap";
+    public string[] availableMaps = new[] { "TestMap" };
 
     [Header("Catalog (assign in inspector)")]
     public List<KillerData> availableKillers = new List<KillerData>();
@@ -279,7 +279,9 @@ public class LobbyManager : MonoBehaviour
                 "Lobby_StartBroadcast", client.ClientId, writer, NetworkDelivery.ReliableFragmentedSequenced);
         }
 
-        NetworkManager.Singleton.SceneManager.LoadScene(gameSceneName, LoadSceneMode.Single);
+        string map = availableMaps.Length > 0 ? availableMaps[Random.Range(0, availableMaps.Length)] : "TestMap";
+        NetworkManager.Singleton.SceneManager.LoadScene(map, LoadSceneMode.Single);
+        LogDebug($"[StartGame] Loading map: {map}");
     }
 
     void BroadcastPlayerState(ulong changedClientId)

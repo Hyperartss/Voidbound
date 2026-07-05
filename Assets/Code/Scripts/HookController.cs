@@ -11,6 +11,8 @@ public class HookController : NetworkBehaviour
     [Header("Hook Mount Point")]
     [Tooltip("Where the survivor is placed when hooked. Set this to a child transform above the hook.")]
     public Transform mountPoint;
+    [Tooltip("Offset from mount point so the survivor's chest aligns with the hook. Negative Y = down.")]
+    public Vector3 mountOffset = new Vector3(0f, -1.2f, 0f);
 
     [Header("Network State")]
     public NetworkVariable<bool> isOccupied = new NetworkVariable<bool>(
@@ -63,7 +65,7 @@ public class HookController : NetworkBehaviour
         if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(next, out var netObj))
         {
             // Snap on all clients
-            netObj.transform.position = mountPoint.position;
+            netObj.transform.position = mountPoint.position + mountOffset;
             netObj.transform.rotation = mountPoint.rotation;
         }
     }
@@ -73,7 +75,7 @@ public class HookController : NetworkBehaviour
         if (!IsServer || !isOccupied.Value || hookedSurvivor == null) return;
 
         // Keep survivor pinned to mount point every frame
-        hookedSurvivor.transform.position = mountPoint.position;
+        hookedSurvivor.transform.position = mountPoint.position + mountOffset;
         hookedSurvivor.transform.rotation = mountPoint.rotation;
 
         switch (stage.Value)
@@ -123,7 +125,7 @@ public class HookController : NetworkBehaviour
         hookedSurvivor.HookServerRpc();
 
         // Snap immediately on server
-        netObj.transform.position = mountPoint.position;
+        netObj.transform.position = mountPoint.position + mountOffset;
         netObj.transform.rotation = mountPoint.rotation;
 
         if (hookCount == 1)
@@ -232,7 +234,7 @@ public class HookController : NetworkBehaviour
         // Snap position on all clients too
         if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(id, out var netObj))
         {
-            netObj.transform.position = mountPoint.position;
+            netObj.transform.position = mountPoint.position + mountOffset;
             netObj.transform.rotation = mountPoint.rotation;
         }
     }
