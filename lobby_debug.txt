@@ -1061,3 +1061,116 @@
 [22:43:44] [SendToggleReady] AllPlayersReady=True, HasBothRoles=True
 [22:43:44] [StartGame] Starting match...
 [22:43:44] [StartGame] Loading map: RPD
+[22:55:23] [RegisterMessageHandlers] CustomMessagingManager is null
+[22:55:26] [OnClientConnected] Client connected: 0. IsServer=True
+[22:55:26] [RegisterMessageHandlers] Registering handlers. IsServer=True, ClientId=0
+[22:55:27] [SendSetRole] Called with role 0. IsServer=True
+[22:55:27] [AllPlayersReady] Player 0 (Role=Killer) is NOT ready.
+[22:55:27] [HasBothRoles] Player 0 Role=Killer
+[22:55:27] [HasBothRoles] Result=False (hasKiller=True, hasSurvivor=False)
+[22:55:27] [SendSetRole] AllPlayersReady=False, HasBothRoles=False
+[22:55:30] [OnClientConnected] Client connected: 1. IsServer=True
+[22:55:30] [RegisterMessageHandlers] Registering handlers. IsServer=True, ClientId=0
+[22:55:32] [HandleSetRole] Player 1 requested role 1
+[22:55:32] [AllPlayersReady] Player 0 (Role=Killer) is NOT ready.
+[22:55:32] [HasBothRoles] Player 0 Role=Killer
+[22:55:32] [HasBothRoles] Player 1 Role=Survivor
+[22:55:32] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[22:55:32] [HandleSetRole] AllPlayersReady=False, HasBothRoles=True
+[22:55:34] [SendToggleReady] Called. IsServer=True
+[22:55:34] [SendToggleReady] Server toggled own ready state to True
+[22:55:34] [AllPlayersReady] Player 1 (Role=Survivor) is NOT ready.
+[22:55:34] [HasBothRoles] Player 0 Role=Killer
+[22:55:34] [HasBothRoles] Player 1 Role=Survivor
+[22:55:34] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[22:55:34] [SendToggleReady] AllPlayersReady=False, HasBothRoles=True
+[22:55:35] [HandleToggleReady] Player 1 ready set to True
+[22:55:35] [AllPlayersReady] Result=True (queuingPlayersCount=2)
+[22:55:35] [HasBothRoles] Player 0 Role=Killer
+[22:55:35] [HasBothRoles] Player 1 Role=Survivor
+[22:55:35] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[22:55:35] [HandleToggleReady] AllPlayersReady=True, HasBothRoles=True
+[22:55:35] [StartGame] Starting match...
+[22:55:35] [StartGame] Loading map: RPD
+[23:02:21] [RegisterMessageHandlers] CustomMessagingManager is null
+[23:02:25] [OnClientConnected] Client connected: 0. IsServer=True
+[23:02:25] [RegisterMessageHandlers] Registering handlers. IsServer=True, ClientId=0
+[23:02:26] [SendSetRole] Called with role 0. IsServer=True
+[23:02:26] [AllPlayersReady] Player 0 (Role=Killer) is NOT ready.
+[23:02:26] [HasBothRoles] Player 0 Role=Killer
+[23:02:26] [HasBothRoles] Result=False (hasKiller=True, hasSurvivor=False)
+[23:02:26] [SendSetRole] AllPlayersReady=False, HasBothRoles=False
+[23:02:29] [SendSetRole] Called with role 2. IsServer=True
+[23:02:29] [AllPlayersReady] Result=False (queuingPlayersCount=0)
+[23:02:29] [HasBothRoles] Player 0 Role=Spectator
+[23:02:29] [HasBothRoles] Result=False (hasKiller=False, hasSurvivor=False)
+[23:02:29] [SendSetRole] AllPlayersReady=False, HasBothRoles=False
+[23:02:31] [SendSetRole] Called with role 1. IsServer=True
+[23:02:31] [AllPlayersReady] Player 0 (Role=Survivor) is NOT ready.
+[23:02:31] [HasBothRoles] Player 0 Role=Survivor
+[23:02:31] [HasBothRoles] Result=False (hasKiller=False, hasSurvivor=True)
+[23:02:31] [SendSetRole] AllPlayersReady=False, HasBothRoles=False
+[23:02:33] [OnClientConnected] Client connected: 1. IsServer=True
+[23:02:33] [RegisterMessageHandlers] Registering handlers. IsServer=True, ClientId=0
+[23:02:33] [HandleSetRole] Player 1 requested role 0
+[23:02:33] [AllPlayersReady] Player 0 (Role=Survivor) is NOT ready.
+[23:02:33] [HasBothRoles] Player 0 Role=Survivor
+[23:02:33] [HasBothRoles] Player 1 Role=Killer
+[23:02:33] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[23:02:33] [HandleSetRole] AllPlayersReady=False, HasBothRoles=True
+[23:02:35] [HandleToggleReady] Player 1 ready set to True
+[23:02:35] [AllPlayersReady] Player 0 (Role=Survivor) is NOT ready.
+[23:02:35] [HasBothRoles] Player 0 Role=Survivor
+[23:02:35] [HasBothRoles] Player 1 Role=Killer
+[23:02:35] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[23:02:35] [HandleToggleReady] AllPlayersReady=False, HasBothRoles=True
+[23:02:36] [SendToggleReady] Called. IsServer=True
+[23:02:36] [SendToggleReady] Server toggled own ready state to True
+[23:02:36] [AllPlayersReady] Result=True (queuingPlayersCount=2)
+[23:02:36] [HasBothRoles] Player 0 Role=Survivor
+[23:02:36] [HasBothRoles] Player 1 Role=Killer
+[23:02:36] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[23:02:36] [SendToggleReady] AllPlayersReady=True, HasBothRoles=True
+[23:02:36] [StartGame] Starting match...
+[23:02:36] [StartGame] Loading map: RPD
+[23:09:17] [RegisterMessageHandlers] CustomMessagingManager is null
+[23:09:21] [OnClientConnected] Client connected: 0. IsServer=True
+[23:09:21] [RegisterMessageHandlers] Registering handlers. IsServer=True, ClientId=0
+[23:09:22] [SendSetRole] Called with role 0. IsServer=True
+[23:09:22] [AllPlayersReady] Player 0 (Role=Killer) is NOT ready.
+[23:09:22] [HasBothRoles] Player 0 Role=Killer
+[23:09:22] [HasBothRoles] Result=False (hasKiller=True, hasSurvivor=False)
+[23:09:22] [SendSetRole] AllPlayersReady=False, HasBothRoles=False
+[23:09:24] [SendSetRole] Called with role 2. IsServer=True
+[23:09:24] [AllPlayersReady] Result=False (queuingPlayersCount=0)
+[23:09:24] [HasBothRoles] Player 0 Role=Spectator
+[23:09:24] [HasBothRoles] Result=False (hasKiller=False, hasSurvivor=False)
+[23:09:24] [SendSetRole] AllPlayersReady=False, HasBothRoles=False
+[23:09:26] [SendSetRole] Called with role 1. IsServer=True
+[23:09:26] [AllPlayersReady] Player 0 (Role=Survivor) is NOT ready.
+[23:09:26] [HasBothRoles] Player 0 Role=Survivor
+[23:09:26] [HasBothRoles] Result=False (hasKiller=False, hasSurvivor=True)
+[23:09:26] [SendSetRole] AllPlayersReady=False, HasBothRoles=False
+[23:09:28] [OnClientConnected] Client connected: 1. IsServer=True
+[23:09:28] [RegisterMessageHandlers] Registering handlers. IsServer=True, ClientId=0
+[23:09:29] [HandleSetRole] Player 1 requested role 0
+[23:09:29] [AllPlayersReady] Player 0 (Role=Survivor) is NOT ready.
+[23:09:29] [HasBothRoles] Player 0 Role=Survivor
+[23:09:29] [HasBothRoles] Player 1 Role=Killer
+[23:09:29] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[23:09:29] [HandleSetRole] AllPlayersReady=False, HasBothRoles=True
+[23:09:30] [HandleToggleReady] Player 1 ready set to True
+[23:09:30] [AllPlayersReady] Player 0 (Role=Survivor) is NOT ready.
+[23:09:30] [HasBothRoles] Player 0 Role=Survivor
+[23:09:30] [HasBothRoles] Player 1 Role=Killer
+[23:09:30] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[23:09:30] [HandleToggleReady] AllPlayersReady=False, HasBothRoles=True
+[23:09:31] [SendToggleReady] Called. IsServer=True
+[23:09:31] [SendToggleReady] Server toggled own ready state to True
+[23:09:31] [AllPlayersReady] Result=True (queuingPlayersCount=2)
+[23:09:31] [HasBothRoles] Player 0 Role=Survivor
+[23:09:31] [HasBothRoles] Player 1 Role=Killer
+[23:09:31] [HasBothRoles] Result=True (hasKiller=True, hasSurvivor=True)
+[23:09:31] [SendToggleReady] AllPlayersReady=True, HasBothRoles=True
+[23:09:31] [StartGame] Starting match...
+[23:09:31] [StartGame] Loading map: RPD

@@ -14,6 +14,10 @@ public class PlayerSpawner : NetworkBehaviour
     public Transform killerSpawnPoint;
     public Transform[] survivorSpawnPoints;
 
+    [Header("Spawn Snapping")]
+    [Tooltip("If true, sends a ClientRpc after spawn to force the client to the exact spawn position (fixes NetworkTransform drift)")]
+    public bool snapClientPosition = true;
+
     private ulong killerClientId = ulong.MaxValue;
     private int survivorSpawnIndex = 0;
     private bool isListeningToConnections = false;
@@ -151,6 +155,8 @@ public class PlayerSpawner : NetworkBehaviour
         }
 
         netObj.SpawnAsPlayerObject(clientId, true);
+        if (snapClientPosition)
+            SnapPlayerPositionClientRpc(netObj.NetworkObjectId, pos, rot, new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = new[] { clientId } } });
         Debug.Log($"[PlayerSpawner] Spawned KILLER for client {clientId} using prefab '{prefab.name}'");
     }
 
@@ -183,11 +189,30 @@ public class PlayerSpawner : NetworkBehaviour
         }
 
         netObj.SpawnAsPlayerObject(clientId, true);
+        if (snapClientPosition)
+            SnapPlayerPositionClientRpc(netObj.NetworkObjectId, sp.position, sp.rotation, new ClientRpcParams { Send = new ClientRpcSendParams { TargetClientIds = new[] { clientId } } });
 
         if (GameManager.Instance != null)
             GameManager.Instance.RegisterSurvivor();
 
         Debug.Log($"[PlayerSpawner] Spawned SURVIVOR for client {clientId} using prefab '{prefab.name}'");
+    }
+
+    [ClientRpc]
+    void SnapPlayerPositionClientRpc(ulong netId, Vector3 position, Quaternion rotation, ClientRpcParams rpcParams = default)
+    {
+        if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(netId, out var netObj))
+        {
+            netObj.transform.position = position;
+            netObj.transform.rotation = rotation;
+            var cc = netObj.GetComponent<CharacterController>();
+            if (cc != null)
+            {
+                cc.enabled = false;
+                netObj.transform.position = position;
+                cc.enabled = true;
+            }
+        }
     }
 
     public bool IsKiller(ulong clientId) => clientId == killerClientId;

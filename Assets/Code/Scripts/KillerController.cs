@@ -70,6 +70,7 @@ public class KillerController : NetworkBehaviour
     private float fpYaw, fpPitch;
     private const float FPMinPitch = -70f;
     private const float FPMaxPitch = 70f;
+    private bool _groundSnapped;
 
     void Awake()
     {
@@ -103,6 +104,7 @@ public class KillerController : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        _groundSnapped = !IsOwner || cc == null;
         if (!IsOwner) return;
 
         keyboard = Keyboard.current;
@@ -199,6 +201,19 @@ public class KillerController : NetworkBehaviour
 
         float speed = isCarrying.Value ? moveSpeed * carrySpeedMultiplier : moveSpeed;
         Vector3 move = Vector3.ClampMagnitude(transform.right * x + transform.forward * z, 1f);
+
+        if (!_groundSnapped)
+        {
+            _groundSnapped = true;
+            Vector3 rayOrigin = transform.position + Vector3.up * cc.height;
+            if (Physics.Raycast(rayOrigin, Vector3.down,
+                out var snapHit, 5f + cc.height, -1, QueryTriggerInteraction.Ignore))
+            {
+                float bottomY = cc.transform.position.y - cc.height * 0.5f + cc.skinWidth;
+                if (snapHit.point.y > bottomY)
+                    cc.Move(Vector3.down * (snapHit.point.y - bottomY));
+            }
+        }
 
         if (cc.isGrounded && velocity.y < 0f) velocity.y = -2f;
         velocity.y += gravity * Time.deltaTime;

@@ -78,6 +78,12 @@ public class SurvivorController : NetworkBehaviour
     private Coroutine unhookCoroutine;
     private Coroutine healCoroutine;
 
+    // ── Ground snap ──
+    [Header("Ground Snap")]
+    [Tooltip("How far to raycast down for ground snapping on first frame")]
+    public float groundSnapDistance = 2f;
+    private bool _groundSnapped;
+
     // ── Carried camera ──
     [Header("Carried Camera")]
     [Tooltip("Camera offset from survivor when being carried (killer-shoulder view)")]
@@ -90,6 +96,10 @@ public class SurvivorController : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        // Snap to ground on first frame (fixes client falling through floor)
+        if (IsOwner && cc != null)
+            _groundSnapped = false;
+
         if (IsOwner)
         {
             cam      = Camera.main;
@@ -215,6 +225,20 @@ public class SurvivorController : NetworkBehaviour
         if (state.Value == SurvivorState.Injured) speed *= 0.85f;
 
         Vector3 move = Vector3.ClampMagnitude(transform.right * x + transform.forward * z, 1f);
+
+        if (!_groundSnapped)
+        {
+            _groundSnapped = true;
+            Vector3 rayOrigin = transform.position + Vector3.up * cc.height;
+            if (Physics.Raycast(rayOrigin, Vector3.down,
+                out var snapHit, groundSnapDistance + cc.height, -1, QueryTriggerInteraction.Ignore))
+            {
+                float bottomY = cc.transform.position.y - cc.height * 0.5f + cc.skinWidth;
+                if (snapHit.point.y > bottomY)
+                    cc.Move(Vector3.down * (snapHit.point.y - bottomY));
+                velocity.y = -2f;
+            }
+        }
 
         if (cc.isGrounded && velocity.y < 0f) velocity.y = -2f;
         velocity.y += gravity * Time.deltaTime;
