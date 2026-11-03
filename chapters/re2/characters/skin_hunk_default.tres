@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkinData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skin_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hunk_default"
+display_name = "Default"
+character_id = "hunk"
+is_default = true
+is_free = true
+bloodpoint_cost = 0

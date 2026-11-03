@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/maps/station_square.glb" id="1"]
+[ext_resource type="NavigationMesh" path="res://chapters/base/maps/station_square_nav.res" id="2"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.32, 0.45, 0.7, 1)
+sky_horizon_color = Color(0.65, 0.7, 0.78, 1)
+ground_bottom_color = Color(0.1, 0.1, 0.12, 1)
+ground_horizon_color = Color(0.65, 0.7, 0.78, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.4
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.6, 0.66, 0.75, 1)
+fog_density = 0.004
+
+[node name="StationSquare" type="Node3D" unique_id=2094346735]
+
+[node name="Model" type="Node3D" parent="." unique_id=542444056 instance=ExtResource("1")]
+transform = Transform3D(-0.1, 0, 1.22465e-17, 0, 0.1, 0, -1.22465e-17, 0, -0.1, 37.8, 0, 63.47)
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1604785424]
+transform = Transform3D(0.539305, -0.730423, 0.419086, 0, 0.497662, 0.867371, -0.842111, -0.467777, 0.268391, 0, 30, 0)
+light_energy = 0.75
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=376537593]
+environment = SubResource("env")
+
+[node name="Navigation" type="NavigationRegion3D" parent="." unique_id=1311941753]
+navigation_mesh = ExtResource("2")
+
+[node name="Markers" type="Node3D" parent="." unique_id=133495304]
+
+[node name="Survivor1" type="Marker3D" parent="Markers" unique_id=59924443 groups=["spot_survivor"]]
+transform = Transform3D(-0.811872, 0, -0.583835, 0, 1, 0, 0.583835, 0, -0.811872, 2.158, 0.133, -25.846)
+gizmo_extents = 1.0
+
+[node name="Survivor2" type="Marker3D" parent="Markers" unique_id=1179679029 groups=["spot_survivor"]]
+transform = Transform3D(-0.957045, 0, -0.289939, 0, 1, 0, 0.289939, 0, -0.957045, 7.358, -0.033, -31.126)
+gizmo_extents = 1.0
+
+[node name="Survivor3" type="Marker3D" parent="Markers" unique_id=513992212 groups=["spot_survivor"]]
+transform = Transform3D(-0.939805, 0, 0.34171, 0, 1, 0, -0.34171, 0, -0.939805, 19.848, 0.133, -25.846)
+gizmo_extents = 1.0
+
+[node name="Survivor4" type="Marker3D" parent="Markers" unique_id=567463727 groups=["spot_survivor"]]
+transform = Transform3D(-0.998189, 0, 0.0601554, 0, 1, 0, -0.0601554, 0, -0.998189, 15.118, -0.033, -29.596)
+gizmo_extents = 1.0
+
+[node name="Killer1" type="Marker3D" parent="Markers" unique_id=2033406254 groups=["spot_killer"]]
+transform = Transform3D(0.997782, 0, -0.0665694, 0, 1, 0, 0.0665694, 0, 0.997782, 10.478, 0.55, 41.894)
+gizmo_extents = 1.0
+
+[node name="Generator1" type="Marker3D" parent="Markers" unique_id=2027027183 groups=["spot_generator"]]
+transform = Transform3D(0.574608, 0, 0.818429, 0, 1, 0, -0.818429, 0, 0.574608, 26.21, 0.133, -0.87)
+gizmo_extents = 1.0
+
+[node name="Generator2" type="Marker3D" parent="Markers" unique_id=1230155762 groups=["spot_generator"]]
+transform = Transform3D(-0.482257, 0, -0.8760298, 0, 1, 0, 0.8760298, 0, -0.482257, -28.096542, 0.05319378, -14.516993)
+gizmo_extents = 1.0
+
+[node name="Generator3" type="Marker3D" parent="Markers" unique_id=1464380512 groups=["spot_generator"]]
+transform = Transform3D(0.98872983, 0, -0.14971082, 0, 1, 0, 0.14971082, 0, 0.98872983, 6.79939, 0.68435156, 33.311382)
+gizmo_extents = 1.0
+
+[node name="Generator4" type="Marker3D" parent="Markers" unique_id=1968077270 groups=["spot_generator"]]
+transform = Transform3D(-0.95308626, 0, -0.30269894, 0, 1, 0, 0.30269894, 0, -0.95308626, 2.4889681, 0, -19.270737)
+gizmo_extents = 1.0
+
+[node name="Generator5" type="Marker3D" parent="Markers" unique_id=1790652263 groups=["spot_generator"]]
+transform = Transform3D(-0.054920964, 0, -0.9984907, 0, 1, 0, 0.9984907, 0, -0.054920964, 0.7293428, 0.031310737, 6.341366)
+gizmo_extents = 1.0
+
+[node name="Generator6" type="Marker3D" parent="Markers" unique_id=483089842 groups=["spot_generator"]]
+transform = Transform3D(-0.7197225, 0, -0.6942618, 0, 1, 0, 0.6942618, 0, -0.7197225, -12.936195, 0.03613908, -17.710642)
+gizmo_extents = 1.0
+
+[node name="Generator7" type="Marker3D" parent="Markers" unique_id=1488951136 groups=["spot_generator"]]
+transform = Transform3D(-0.9976672, 0, 0.06826586, 0, 1, 0, -0.06826586, 0, -0.9976672, 11.5088625, 0.2919706, -3.4753413)
+gizmo_extents = 1.0
+
+[node name="Hook1" type="Marker3D" parent="Markers" unique_id=1058251860 groups=["spot_hook"]]
+transform = Transform3D(0.848503, 0, -0.529191, 0, 1, 0, 0.529191, 0, 0.848503, 2.452, 0.133, 8.86)
+gizmo_extents = 1.0
+
+[node name="Hook2" type="Marker3D" parent="Markers" unique_id=1516650537 groups=["spot_hook"]]
+transform = Transform3D(-0.9265057, 0, -0.3762808, 0, 1, 0, 0.3762808, 0, -0.9265057, -3.7097588, 0.3619471, -28.829865)
+gizmo_extents = 1.0
+
+[node name="Hook3" type="Marker3D" parent="Markers" unique_id=653858779 groups=["spot_hook"]]
+transform = Transform3D(0.9970606, 0, 0.07661697, 0, 1, 0, -0.07661697, 0, 0.9970606, 13.251856, 0.74999994, 38.812424)
+gizmo_extents = 1.0
+
+[node name="Hook4" type="Marker3D" parent="Markers" unique_id=1204170705 groups=["spot_hook"]]
+transform = Transform3D(-0.5182117, 0, -0.8552523, 0, 1, 0, 0.8552523, 0, -0.5182117, -23.995134, 0.032992035, -14.187245)
+gizmo_extents = 1.0
+
+[node name="Hook5" type="Marker3D" parent="Markers" unique_id=1828659690 groups=["spot_hook"]]
+transform = Transform3D(-0.7653935, 0, 0.6435626, 0, 1, 0, -0.6435626, 0, -0.7653935, 19.363672, 0.12220115, -3.2904763)
+gizmo_extents = 1.0
+
+[node name="Hook6" type="Marker3D" parent="Markers" unique_id=790220270 groups=["spot_hook"]]
+transform = Transform3D(-0.9228055, 0, -0.3852662, 0, 1, 0, 0.3852662, 0, -0.9228055, 2.9508538, 0, -11.903552)
+gizmo_extents = 1.0
+
+[node name="Hook7" type="Marker3D" parent="Markers" unique_id=1896869769 groups=["spot_hook"]]
+transform = Transform3D(-0.9998419, 0, 0.01777928, 0, 1, 0, -0.01777928, 0, -0.9998419, 11.414777, 0.020357998, -27.7197)
+gizmo_extents = 1.0
+
+[node name="Hook8" type="Marker3D" parent="Markers" unique_id=1253401101 groups=["spot_hook"]]
+transform = Transform3D(-0.55257916, 0, -0.83346045, 0, 1, 0, 0.83346045, 0, -0.55257916, -6.0819473, 1, -4.2968793)
+gizmo_extents = 1.0
+
+[node name="Gate1" type="Marker3D" parent="Markers" unique_id=1854013770 groups=["spot_gate"]]
+transform = Transform3D(-0.281161, 0, 0.959661, 0, 1, 0, -0.959661, 0, -0.281161, 27.637, 0.3, -13.53)
+gizmo_extents = 1.0
+
+[node name="Gate2" type="Marker3D" parent="Markers" unique_id=825091296 groups=["spot_gate"]]
+transform = Transform3D(-0.7063143, 0, -0.7078984, 0, 1, 0, 0.7078984, 0, -0.7063143, 0.54463637, 0.003833115, -3.3364172)
+gizmo_extents = 1.0

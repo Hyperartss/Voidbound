@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SurvivorData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/survivor_data.gd" id="1"]
+[ext_resource type="Script" path="res://chapters/_template/characters/my_survivor_ability.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "my_survivor"
+display_name = "My Survivor"
+role = 1
+description = "Who they are."
+body_color = Color(0.2, 0.4, 0.5, 1)
+bloodpoint_cost = 8000
+walk_speed = 2.3
+sprint_speed = 4.0
+crouch_speed = 1.1
+injured_speed_mult = 0.85
+ability_name = "Ability"
+ability_description = "What Q does (optional)."
+ability_cooldown = 30.0
+ability_script = ExtResource("2")

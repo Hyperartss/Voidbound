@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ChapterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chapter_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "re2"
+display_name = "RE2 Deck"
+order = 10
+suit = "♣"
+deck_color = Color(0.15, 0.3, 0.55, 1)

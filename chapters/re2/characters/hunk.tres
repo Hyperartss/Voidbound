@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="SurvivorData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/survivor_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://chapters/re2/art/hunk_card.png" id="2"]
+[ext_resource type="Texture2D" path="res://chapters/re2/art/hunk_hud.png" id="3"]
+[ext_resource type="PackedScene" path="res://assets/characters/hunk.glb" id="4"]
+[ext_resource type="AudioStream" path="res://chapters/re2/audio/HunkHurt.wav" id="5"]
+[ext_resource type="AudioStream" path="res://chapters/re2/audio/HunkDie.wav" id="6"]
+
+[resource]
+script = ExtResource("1")
+id = "hunk"
+display_name = "Hunk"
+role = 1
+description = "W.I.P"
+is_free = true
+bloodpoint_cost = 0
+shard_cost = 0
+card_art = ExtResource("2")
+portrait = ExtResource("3")
+model_scene = ExtResource("4")
+body_color = Color(0.18, 0.2, 0.19, 1)
+walk_speed = 2.3
+sprint_speed = 4.0
+crouch_speed = 1.1
+injured_speed_mult = 0.7
+repair_speed_mult = 1.0
+heal_speed_mult = 1.05
+unhook_speed_mult = 1.05
+hurt_sound = ExtResource("5")
+sacrifice_sound = ExtResource("6")

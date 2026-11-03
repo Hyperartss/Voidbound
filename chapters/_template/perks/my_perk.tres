@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PerkData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+[ext_resource type="Script" path="res://chapters/_template/perks/my_perk.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "my_perk"
+display_name = "My Perk"
+description = "What it does."
+role = 1
+bloodpoint_cost = 4000
+effect_script = ExtResource("2")

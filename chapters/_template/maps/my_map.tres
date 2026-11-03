@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MapData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/map_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://chapters/base/maps/station_square.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "my_map"
+display_name = "My Map"
+description = ""
+scene = ExtResource("2")

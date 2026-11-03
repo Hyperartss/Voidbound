@@ -1,0 +1,405 @@
+class_name Actor
+extends CharacterBody3D
+## Shared base for survivors and the killer.
+##
+## A "brain" (bot AI, the local player's input, or the network for a remote
+## player) writes intents every physics tick (move_dir, want_* ...). On the
+## host the actor turns intents into game rules. Each player moves their own
+## character locally (no input lag); the host trusts that position while the
+## character is free to move and takes over when the rules pin it (carried,
+## hooked ...). Everyone else is drawn from the host's snapshots.
+
+const GRAVITY := 22.0
+
+var slot := -1                 # index in VoidMatch.actors
+var peer := 0                  # player who controls this actor (0 = host bot)
+var brain: Node = null
+var is_local := false          # controlled by this machine's player
+var display_name := ""
+var player_name := ""          # "" for bots
+var data: CharacterData
+
+# --- intents ---
+var move_dir := Vector3.ZERO
+var look_dir := Vector3.ZERO   # flat facing wish
+var aim := Vector3.FORWARD     # full 3D look (camera / bot aim)
+var want_sprint := false
+var want_crouch := false
+var want_interact := false     # held
+var want_item := false         # held
+var want_attack := false       # pressed this tick
+var want_ability := false      # pressed this tick
+var want_struggle := false     # pressed this tick
+var wiggle_presses := 0        # A/D alternations since last tick
+var interact_hint: Node = null # bots name the exact target they mean
+var face_move := true          # turn toward the walking direction (off for the first-person killer)
+
+# --- shared state (replicated) ---
+var stun_time := 0.0
+var speed_mods := {}
+var ext_mult := 1.0            # host-computed speed multiplier (perks, boosts ...)
+var action_kind := ""
+var action_progress := 0.0
+var teleport_seq := 0
+
+# --- networking ---
+var _net_pos := Vector3.ZERO   # last position reported by the owning client (host side)
+var _net_yaw := 0.0
+var _net_have := false
+var _snap_a := {}              # interpolation (clients)
+var _snap_b := {}
+var _snap_t := 0.0
+var _seen_teleport := 0
+var _prev_pos := Vector3.ZERO
+var move_speed_seen := 0.0     # for the walk cycle
+
+# --- visuals ---
+var rig: CharacterRig
+var body_height := 1.8
+var aura: MeshInstance3D
+var _aura_color := Color(0, 0, 0, 0)
+var name_tag: Label3D
+
+# --- path following (bots) ---
+var path := PackedVector3Array()
+var path_i := 0
+var path_goal := Vector3.INF
+var _repath_t := 0.0
+var _stuck_t := 0.0
+var _unstick_t := 0.0
+var _unstick_dir := Vector3.ZERO
+
+# --- perks ---
+var perks: Array = []          # PerkEffect (host only)
+var perk_data: Array = []      # PerkData (everyone, for the HUD)
+
+
+func _init() -> void:
+	wall_min_slide_angle = 0.0
+	floor_snap_length = 0.35
+	floor_max_angle = deg_to_rad(50.0)
+
+
+func m() -> VoidMatch:
+	return Game.current_match
+
+
+func is_host() -> bool:
+	return m() != null and m().is_host
+
+
+## True while the rules let this actor walk around (otherwise the host places it).
+func free_moving() -> bool:
+	return true
+
+
+func can_move() -> bool:
+	return stun_time <= 0.0
+
+
+## Base speed before host multipliers. Must be computable from replicated state.
+func base_speed() -> float:
+	return 4.0
+
+
+func current_speed() -> float:
+	return base_speed() * ext_mult if can_move() else 0.0
+
+
+func forward() -> Vector3:
+	return -global_transform.basis.z
+
+
+func aim_dir() -> Vector3:
+	return aim.normalized() if aim.length() > 0.1 else forward()
+
+
+# ---------------------------------------------------------------- tick
+func _physics_process(delta: float) -> void:
+	if m() == null or not m().running:
+		return
+	if brain and brain.has_method("think"):
+		brain.think(delta)
+	if is_host():
+		stun_time = maxf(0.0, stun_time - delta)
+		for k in speed_mods.keys():
+			speed_mods[k].time -= delta
+			if speed_mods[k].time <= 0.0:
+				speed_mods.erase(k)
+		host_update(delta)
+		ext_mult = compute_ext_mult()
+		if peer != 0 and not is_local:
+			if free_moving():
+				_follow_client(delta)
+		elif free_moving():
+			_move(delta)
+	elif is_local:
+		local_update(delta)
+		if _snap_b.has("tp") and _snap_b.tp != _seen_teleport:
+			_seen_teleport = _snap_b.tp
+			global_position = _snap_b.pos
+		if free_moving():
+			_move(delta)
+		else:
+			_follow_snapshot(delta)
+	else:
+		_follow_snapshot(delta)
+	var v := (global_position - _prev_pos) / maxf(delta, 0.0001)
+	_prev_pos = global_position
+	move_speed_seen = lerpf(move_speed_seen, Vector2(v.x, v.z).length(), clampf(delta * 10.0, 0, 1))
+	update_visuals(delta)
+	want_attack = false
+	want_ability = false
+	want_struggle = false
+	wiggle_presses = 0
+
+
+# --- overridables ---
+func host_update(_delta: float) -> void:
+	pass
+
+
+## Client side, for the local player's own character only.
+func local_update(_delta: float) -> void:
+	pass
+
+
+func compute_ext_mult() -> float:
+	var s := 1.0
+	for k in speed_mods:
+		s *= speed_mods[k].mult
+	for p in perks:
+		s *= p.speed_mult()
+	return s
+
+
+func update_visuals(_delta: float) -> void:
+	pass
+
+
+func add_speed_mod(id: String, mult: float, time: float) -> void:
+	speed_mods[id] = {"mult": mult, "time": time}
+
+
+## Host: move the actor by force (clients snap to it).
+func teleport(pos: Vector3) -> void:
+	global_position = pos
+	_prev_pos = pos
+	teleport_seq += 1
+	_net_have = false
+
+
+# ---------------------------------------------------------------- movement
+func _move(delta: float) -> void:
+	var dir := Vector3(move_dir.x, 0.0, move_dir.z)
+	if dir.length() > 1.0:
+		dir = dir.normalized()
+	var spd := current_speed()
+	velocity.x = dir.x * spd
+	velocity.z = dir.z * spd
+	var was_floor := is_on_floor()
+	if was_floor:
+		velocity.y = -1.0
+	else:
+		velocity.y = maxf(velocity.y - GRAVITY * delta, -40.0)
+	var before := global_position
+	move_and_slide()
+	if was_floor and spd > 0.1 and dir.length_squared() > 0.01:
+		var moved := Game.flat(global_position - before).length()
+		if moved < spd * delta * 0.5:
+			_step_up(dir * maxf(spd * delta, 0.12))
+	if global_position.y < -60.0 and m():
+		teleport(m().spawn_fallback(self))
+	var face := Vector3(look_dir.x, 0.0, look_dir.z)
+	if face.length_squared() < 0.0001 and dir.length_squared() > 0.01 and spd > 0.0 and face_move:
+		face = dir
+	if face.length_squared() > 0.0001:
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), clampf(delta * 12.0, 0.0, 1.0))
+	if peer == 0 and dir.length_squared() > 0.01 and spd > 0.5:
+		_check_stuck(delta, dir, spd)
+
+
+## Climb stairs and curbs (up to STEP_HEIGHT) that the capsule can't slide over.
+const STEP_HEIGHT := 0.55
+
+
+func _step_up(fwd: Vector3) -> void:
+	var t := global_transform
+	var up := Vector3.UP * STEP_HEIGHT
+	if test_move(t, up):
+		return
+	var t2 := t.translated(up)
+	if test_move(t2, fwd):
+		return
+	var t3 := t2.translated(fwd)
+	var col := KinematicCollision3D.new()
+	if test_move(t3, Vector3.DOWN * (STEP_HEIGHT + 0.05), col):
+		var land := t3.origin + col.get_travel()
+		if land.y > global_position.y + 0.03 and col.get_normal().y > 0.7:
+			global_position = land
+
+
+func _check_stuck(delta: float, dir: Vector3, spd: float) -> void:
+	var real := get_real_velocity()
+	if Vector2(real.x, real.z).length() < spd * 0.2:
+		_stuck_t += delta
+		if _stuck_t > 0.5:
+			_stuck_t = 0.0
+			_repath_t = 0.0
+			path = PackedVector3Array()
+			var side := Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
+			_unstick_dir = (-dir * 0.5 + side).normalized()
+			_unstick_t = 0.35
+	else:
+		_stuck_t = 0.0
+
+
+## Host: a remote player's character goes where their client says.
+func _follow_client(delta: float) -> void:
+	if not _net_have:
+		return
+	if global_position.distance_to(_net_pos) > 5.0:
+		global_position = _net_pos
+	else:
+		global_position = global_position.lerp(_net_pos, clampf(delta * 20.0, 0.0, 1.0))
+	rotation.y = lerp_angle(rotation.y, _net_yaw, clampf(delta * 20.0, 0.0, 1.0))
+
+
+## Client: interpolate between the last two snapshots.
+func _follow_snapshot(delta: float) -> void:
+	if _snap_b.is_empty():
+		return
+	_snap_t += delta
+	var a: Dictionary = _snap_a if not _snap_a.is_empty() else _snap_b
+	var span := maxf(0.02, _snap_b.time - a.time)
+	var t := clampf(_snap_t / span, 0.0, 1.2)
+	var p: Vector3 = a.pos.lerp(_snap_b.pos, t)
+	if global_position.distance_to(p) > 6.0:
+		global_position = p
+	else:
+		global_position = p
+	rotation.y = lerp_angle(a.yaw, _snap_b.yaw, clampf(t, 0.0, 1.0))
+
+
+func receive_client_state(pos: Vector3, yaw: float) -> void:
+	_net_pos = pos
+	_net_yaw = yaw
+	_net_have = true
+
+
+func receive_snapshot_pose(pos: Vector3, yaw: float, tp: int, time: float) -> void:
+	_snap_a = _snap_b
+	_snap_b = {"pos": pos, "yaw": yaw, "tp": tp, "time": time}
+	_snap_t = 0.0
+
+
+## Walk along the navigation mesh toward goal. Returns true once within `arrive`.
+func navigate_to(goal: Vector3, delta: float, arrive := 0.7) -> bool:
+	var here := global_position
+	if _unstick_t > 0.0:
+		_unstick_t -= delta
+		move_dir = _unstick_dir
+		return false
+	if Game.hdist(here, goal) <= arrive and absf(here.y - goal.y) < 2.0:
+		move_dir = Vector3.ZERO
+		return true
+	_repath_t -= delta
+	if path.is_empty() or _repath_t <= 0.0 or path_goal.distance_to(goal) > 1.0:
+		path = m().find_path(here, goal)
+		path_i = mini(1, path.size() - 1)
+		path_goal = goal
+		_repath_t = 0.6 + randf() * 0.4
+	if path.size() < 2:
+		move_dir = Game.flat(goal - here).normalized()
+		return false
+	while path_i < path.size() - 1 and Game.hdist(here, path[path_i]) < 0.5:
+		path_i += 1
+	var to := Game.flat(path[path_i] - here)
+	move_dir = to.normalized() if to.length() > 0.05 else Vector3.ZERO
+	return false
+
+
+func path_length() -> float:
+	if path.is_empty():
+		return INF
+	var total := 0.0
+	var prev := global_position
+	for i in range(path_i, path.size()):
+		total += prev.distance_to(path[i])
+		prev = path[i]
+	return total
+
+
+func stop() -> void:
+	move_dir = Vector3.ZERO
+
+
+# ---------------------------------------------------------------- perks (host)
+func add_perk(p: PerkData) -> void:
+	if p == null:
+		return
+	perk_data.append(p)
+	if p.effect_script == null:
+		return
+	var e: PerkEffect = p.effect_script.new()
+	e.setup(self, p)
+	perks.append(e)
+
+
+func tick_perks(delta: float) -> void:
+	for p in perks:
+		p.physics(delta)
+
+
+func perk_product(method: String) -> float:
+	var r := 1.0
+	for p in perks:
+		r *= p.call(method)
+	return r
+
+
+func perk_event(event: String, args := {}) -> void:
+	for p in perks:
+		p.on_event(event, args)
+
+
+# ---------------------------------------------------------------- visuals
+func build_body(color: Color, radius: float, height: float, model: PackedScene) -> void:
+	body_height = height
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = radius
+	cap.height = height
+	cs.shape = cap
+	cs.position.y = height * 0.5
+	add_child(cs)
+	rig = CharacterRig.new()
+	add_child(rig)
+	rig.setup(model, height, color)
+	aura = MeshInstance3D.new()
+	var am := CapsuleMesh.new()
+	am.radius = radius * 1.4
+	am.height = height * 1.08
+	aura.mesh = am
+	aura.position.y = height * 0.5
+	aura.visible = false
+	add_child(aura)
+	name_tag = Game.label3d("", 40, Color(1, 1, 1, 0.9), 10)
+	name_tag.position.y = height + 0.35
+	name_tag.visible = false
+	add_child(name_tag)
+
+
+func show_aura(on: bool, color := Color.RED) -> void:
+	if aura == null:
+		return
+	aura.visible = on
+	if on and color != _aura_color:
+		_aura_color = color
+		aura.material_override = Game.aura_mat(color)
+
+
+## Hide this body from a camera that has `layer` removed from its cull mask.
+func set_body_layers(layers: int) -> void:
+	if rig:
+		rig.set_layers(layers)

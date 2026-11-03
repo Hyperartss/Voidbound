@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SurvivorData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/survivor_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://chapters/ultrakill/art/filth_card.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "filth"
+display_name = "Filth"
+role = 1
+description = "W.I.P"
+is_free = true
+bloodpoint_cost = 0
+shard_cost = 0
+card_art = ExtResource("2")
+body_color = Color(0.55, 0.5, 0.42, 1)

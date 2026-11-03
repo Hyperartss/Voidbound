@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Script" path="res://chapters/_template/items/my_item.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "my_item"
+display_name = "My Item"
+description = "What it does."
+max_charges = 10.0
+bloodpoint_cost = 3000
+token_color = Color(0.5, 0.3, 0.8, 1)
+effect_script = ExtResource("2")

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Script" path="res://chapters/base/items/flashlight.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "flashlight"
+display_name = "Flashlight"
+description = "Blind the killer with a bright beam."
+category = 2
+max_charges = 12.0
+bloodpoint_cost = 2500
+token_color = Color(0.95, 0.8, 0.3, 1)
+effect_script = ExtResource("2")

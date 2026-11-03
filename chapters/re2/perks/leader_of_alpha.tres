@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PerkData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://chapters/re2/art/leader_of_alpha.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "leader_of_alpha"
+display_name = "Leader of Alpha"
+description = "W.I.P"
+role = 1
+owner_character = "hunk"
+icon = ExtResource("2")
+bloodpoint_cost = 5000
