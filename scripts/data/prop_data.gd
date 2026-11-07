@@ -1,0 +1,28 @@
+@tool
+class_name PropData
+extends Resource
+## One decoration in the prop library (res://library/props/<category>/<name>/).
+## The Workshop's LIBRARY tab makes these when you add a model; the level
+## editor places and scatters them. A placed prop is an ordinary copy of the
+## model in the map scene, so maps don't need this file to play.
+
+@export var id := ""
+@export var display_name := ""
+@export var category := "Misc"
+## Words to find it by in the search box ("wood", "crate", "hospital" ...).
+@export var tags := PackedStringArray()
+## The model (as imported by Godot).
+@export var scene: PackedScene
+## Where it was copied from (just for reference).
+@export var source_file := ""
+## Size it's placed at (1 = as modelled).
+@export var scale := 1.0
+## How players and bots bump into it: "mesh" (its exact shape), "box" (a box
+## around it: cheaper, good for clutter) or "none" (walk through: grass, decals).
+@export_enum("mesh", "box", "none") var collision := "mesh"
+## Turn each copy a random way when placing / scattering.
+@export var random_yaw := true
+## Make each copy up to this much bigger or smaller (0.15 = ±15%).
+@export_range(0.0, 0.9, 0.05) var scale_jitter := 0.0
+## Sink it this far into the floor (metres) so it doesn't float on slopes.
+@export var sink := 0.0

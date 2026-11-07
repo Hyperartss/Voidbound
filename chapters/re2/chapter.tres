@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "re2"
-display_name = "RE2 Deck"
+display_name = "RE2 Chapter"
 order = 10
 suit = "♣"
 deck_color = Color(0.15, 0.3, 0.55, 1)

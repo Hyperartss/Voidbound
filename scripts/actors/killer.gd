@@ -17,13 +17,19 @@ var _hit_this_swing := false
 var carried = null      # Survivor
 var frozen := false
 var stun_reason := ""
-var stats := {"swings": 0, "hits": 0, "downs": 0, "hooks": 0, "kicks": 0, "stuns": 0}
+var stats := {"swings": 0, "hits": 0, "downs": 0, "hooks": 0, "kicks": 0, "stuns": 0, "breaks": 0}
 var _timed_target: Node = null
 var _timed_kind := ""
 var _timed_elapsed := 0.0
 var _carry_flag := false    # clients: is carrying (replicated)
 var _swing_seen := 0
 var swing_count := 0
+var bloodlust := 0          # 0..Game.BLOODLUST_MAX_TIER (replicated)
+var chase_time := 0.0       # host: seconds of the current chase
+var _chase_lost := 0.0
+var _chase_scan := 0.0
+var _chase_seen := false
+var _shoulder := Vector3.INF  # left shoulder at rest, actor space (cached)
 
 const ACTION_TIMES := {"pickup": Game.PICKUP_TIME, "hook": Game.HOOK_TIME, "kick": Game.KICK_TIME}
 
@@ -58,6 +64,10 @@ func can_move() -> bool:
 	return stun_time <= 0.0 and not frozen
 
 
+func free_moving() -> bool:
+	return not is_vaulting()
+
+
 func terror_radius() -> float:
 	return kdata.terror_radius
 
@@ -78,11 +88,20 @@ func compute_ext_mult() -> float:
 	var s := super.compute_ext_mult()
 	if power:
 		s *= power.speed_mult()
+	s *= 1.0 + bloodlust * Game.BLOODLUST_STEP
 	return s
 
 
+## The top of the left shoulder: a carried survivor's stomach rests here
+## (see Survivor.update_visuals).
 func carry_point() -> Vector3:
-	return global_transform * Vector3(0.0, kdata.body_height * 0.72, 0.05)
+	if _shoulder == Vector3.INF and rig:
+		var sh := rig.rest_local("l_arm")
+		if sh != Vector3.INF:
+			_shoulder = rig.transform * sh
+	var s := _shoulder if _shoulder != Vector3.INF else Vector3(-0.1, 0.82, 0.0) * kdata.body_height
+	# the arm bone sits at the shoulder joint; the top of the shoulder is a bit above it
+	return global_transform * (Vector3(s.x * 0.9, s.y + 0.1, s.z) + kdata.carry_offset)
 
 
 func eye_point() -> Vector3:
@@ -97,7 +116,13 @@ func host_update(delta: float) -> void:
 	if frozen or stun_time > 0.0:
 		atk = Atk.READY
 		_reset_action()
+		end_bloodlust()
 		return
+	if is_vaulting():
+		atk = Atk.READY
+		_reset_action()
+		return
+	_update_chase(delta)
 	_update_attack(delta)
 	if power and atk == Atk.READY and want_ability:
 		power.primary()
@@ -142,7 +167,7 @@ func _check_hit() -> bool:
 	var best = null
 	var best_d := INF
 	for s in mt.survivors:
-		if s.status != Survivor.Status.ALIVE:
+		if s.status != Survivor.Status.ALIVE or s.hidden:
 			continue
 		var to := Game.flat(s.global_position - global_position)
 		var d := to.length()
@@ -158,11 +183,59 @@ func _check_hit() -> bool:
 	return best != null and hit_survivor(best)
 
 
+# ---------------------------------------------------------------- chase / bloodlust
+func _update_chase(delta: float) -> void:
+	if carried != null:
+		end_bloodlust()
+		return
+	_chase_scan -= delta
+	if _chase_scan <= 0.0:
+		_chase_scan = 0.25
+		_chase_seen = _sees_survivor()
+	if _chase_seen:
+		_chase_lost = 0.0
+		chase_time += delta
+	elif chase_time > 0.0:
+		# short breaks in line of sight (loops, corners) keep the chase going
+		_chase_lost += delta
+		if _chase_lost >= Game.CHASE_LOSE_TIME:
+			end_bloodlust()
+		else:
+			chase_time += delta
+	bloodlust = mini(int(chase_time / Game.BLOODLUST_TIER_TIME), Game.BLOODLUST_MAX_TIER)
+
+
+## A healthy or injured survivor within chase range, in front of us and in sight.
+func _sees_survivor() -> bool:
+	var mt := m()
+	var eye := eye_point()
+	var fwd := Game.flat(forward()).normalized()
+	for s in mt.survivors:
+		if s.status != Survivor.Status.ALIVE or s.hidden:
+			continue
+		var to := Game.flat(s.global_position - global_position)
+		var d := to.length()
+		if d > Game.CHASE_RANGE:
+			continue
+		if d > 4.0 and fwd.dot(to / d) < 0.4:
+			continue
+		if mt.has_los(eye, s.global_position + Vector3.UP * 1.0):
+			return true
+	return false
+
+
+func end_bloodlust() -> void:
+	chase_time = 0.0
+	_chase_lost = 0.0
+	bloodlust = 0
+
+
 ## Damage a survivor (basic attack or a power). Returns true if it landed.
 func hit_survivor(s) -> bool:
 	if not s.take_hit(self):
 		return false
 	stats.hits += 1
+	end_bloodlust()
 	if s.status == Survivor.Status.DOWNED:
 		stats.downs += 1
 		perk_event("downed", {"survivor": s})
@@ -176,7 +249,7 @@ func hit_survivor(s) -> bool:
 # ---------------------------------------------------------------- interactions
 func find_action() -> Dictionary:
 	var mt := m()
-	if mt == null:
+	if mt == null or is_vaulting():
 		return {}
 	if is_carrying():
 		var best = null
@@ -188,8 +261,20 @@ func find_action() -> Dictionary:
 			if d < best_d and absf(h.global_position.y - global_position.y) < 2.0:
 				best_d = d
 				best = h
-		return {"kind": "hook", "target": best} if best else {}
+		if best:
+			return {"kind": "hook", "target": best}
+		# a dropped pallet can still be smashed while carrying
+		for o in mt.objects:
+			var ca: Dictionary = o.killer_action(self)
+			if not ca.is_empty() and ca.kind == "break":
+				return {"kind": "break", "target": o, "time": ca.time}
+		return {}
 	var cands := []
+	for o in mt.objects:
+		var ka: Dictionary = o.killer_action(self)
+		if not ka.is_empty():
+			cands.append({"kind": ka.kind, "target": o, "d": Game.hdist(o.global_position, global_position), "r": 99.0,
+					"p": int(ka.get("prio", 1)), "time": ka.time})
 	for s in mt.survivors:
 		if s.status == Survivor.Status.DOWNED:
 			cands.append({"kind": "pickup", "target": s, "d": Game.hdist(s.global_position, global_position), "r": 2.0, "p": 0})
@@ -199,7 +284,7 @@ func find_action() -> Dictionary:
 	var best := {}
 	var best_score := INF
 	for c in cands:
-		if c.d > c.r or absf(c.target.global_position.y - global_position.y) > 1.8:
+		if c.d > c.r or absf(c.target.global_position.y - global_position.y) > 2.2:
 			continue
 		var sc: float = c.p * 100.0 + c.d - (1000.0 if c.target == interact_hint else 0.0)
 		if sc < best_score:
@@ -217,11 +302,19 @@ func _reset_action() -> void:
 
 
 func _update_interaction(delta: float) -> void:
+	if _done_target and (not is_instance_valid(_done_target) or Game.hdist(_done_target.global_position, global_position) > 2.8):
+		_done_target = null
 	if not want_interact or atk != Atk.READY:
+		_done_target = null
 		_reset_action()
 		return
 	var act := find_action()
-	if act.is_empty():
+	if act.is_empty() or act.target == _done_target:
+		_reset_action()
+		return
+	if act.kind == "vault":
+		start_vault(act.target.vault_target(global_position, 1.1), Game.KILLER_VAULT_TIME)
+		_done_target = act.target
 		_reset_action()
 		return
 	if act.target != _timed_target or act.kind != _timed_kind:
@@ -234,7 +327,7 @@ func _update_interaction(delta: float) -> void:
 	for p in perks:
 		mult *= p.action_speed_mult(action_kind)
 	_timed_elapsed += delta * mult
-	action_progress = _timed_elapsed / ACTION_TIMES[action_kind]
+	action_progress = _timed_elapsed / maxf(0.01, float(act.get("time", ACTION_TIMES.get(action_kind, 1.0))))
 	if action_progress < 1.0:
 		return
 	var t = act.target
@@ -253,6 +346,14 @@ func _update_interaction(delta: float) -> void:
 			t.kick()
 			perk_event("kick", {"generator": t})
 			m().feed("%s damaged a generator." % display_name)
+		_:
+			if t is MapObject:
+				var kind := action_kind
+				_reset_action()
+				_done_target = t
+				t.finish(self, kind)
+				perk_event(kind, {"object": t})
+				return
 	_reset_action()
 
 
@@ -286,9 +387,9 @@ func stun(t: float, reason: String) -> void:
 
 # ---------------------------------------------------------------- replication
 func snap_state() -> Array:
-	return [global_position, rotation.y, atk, int(carried != null) | (int(stun_time > 0.0) << 1) | (int(frozen) << 2),
+	return [global_position, rotation.y, atk, int(carried != null) | (int(stun_time > 0.0) << 1) | (int(frozen) << 2) | (int(vault_dur > 0.0) << 3),
 			action_kind, snappedf(action_progress, 0.01), snappedf(ext_mult, 0.01), teleport_seq, swing_count,
-			snappedf(stun_time, 0.1)]
+			snappedf(stun_time, 0.1), bloodlust]
 
 
 func apply_state(a: Array, time: float) -> void:
@@ -297,10 +398,13 @@ func apply_state(a: Array, time: float) -> void:
 	var f: int = a[3]
 	_carry_flag = f & 1 != 0
 	frozen = f & 4 != 0
+	_vault_flag = f & 8 != 0
 	action_kind = a[4]
 	action_progress = a[5]
 	ext_mult = a[6]
 	stun_time = a[9]
+	if a.size() > 10:
+		bloodlust = a[10]
 	if a[8] != _swing_seen:
 		_swing_seen = a[8]
 		if not is_local and rig:
@@ -323,7 +427,7 @@ func update_visuals(_delta: float) -> void:
 	if stun_time > 0.0:
 		rig.pose = "stunned"
 	elif action_kind != "":
-		rig.pose = "work" if action_kind == "kick" else "crouch"
+		rig.pose = "work" if action_kind in ["kick", "break", "search", "close"] else "crouch"
 	elif is_carrying():
 		rig.pose = "carry"
 	elif move_speed_seen > 0.3:

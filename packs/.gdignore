@@ -1,0 +1,1 @@
+# Tells the Godot editor not to import pack files; the game loads them itself (see README.md).

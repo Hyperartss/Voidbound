@@ -13,6 +13,7 @@ var _patrol_t := 0.0
 var _swing_cd := 0.0
 var _kick_gen = null
 var _visited := {}
+var _search_locker = null
 
 
 func m() -> VoidMatch:
@@ -20,6 +21,16 @@ func m() -> VoidMatch:
 
 
 func think(delta: float) -> void:
+	_decide(delta)
+	# a dropped pallet in the way: smash it; a window: climb through
+	if not me.want_interact:
+		var ob = me.obstacle_ahead()
+		if ob and not ob.killer_action(me).is_empty():
+			me.interact_hint = ob
+			me.want_interact = true
+
+
+func _decide(delta: float) -> void:
 	me.want_interact = false
 	me.interact_hint = null
 	me.look_dir = Vector3.ZERO
@@ -47,11 +58,35 @@ func think(delta: float) -> void:
 			me.interact_hint = downed
 			me.want_interact = true
 		return
+	# the hatch is open: shut it
+	var hatch: Hatch = m().hatch
+	if hatch and hatch.state == Hatch.OPEN and visible_s == null:
+		state = "hatch"
+		if me.navigate_to(hatch.global_position, delta, 1.0):
+			me.interact_hint = hatch
+			me.want_interact = true
+		return
+	# they ducked into a locker in front of us: open it
+	if _search_locker:
+		state = "search"
+		if not _search_locker.occupied and _search_locker.occupant == null:
+			_search_locker = null
+		elif me.navigate_to(_search_locker.exit_point(), delta, 0.5):
+			me.look_dir = Game.flat(_search_locker.global_position - me.global_position)
+			me.interact_hint = _search_locker
+			me.want_interact = true
+			return
+		else:
+			return
+	if target and target.is_hidden() and m().clock - _last_seen_t < 3.0:
+		_search_locker = target.locker
+		target = null
+		return
 	if visible_s:
 		target = visible_s
 		_last_seen = visible_s.global_position
 		_last_seen_t = m().clock
-	if target and (target.status != Survivor.Status.ALIVE or m().clock - _last_seen_t > 7.0):
+	if target and (target.status != Survivor.Status.ALIVE or (target.is_hidden() and _search_locker == null) or m().clock - _last_seen_t > 7.0):
 		target = null
 	if target:
 		_chase(delta)
@@ -86,7 +121,7 @@ func _pick_target() -> Survivor:
 	var best_d := INF
 	var eye := me.eye_point()
 	for s in m().survivors:
-		if s.status != Survivor.Status.ALIVE:
+		if s.status != Survivor.Status.ALIVE or s.is_hidden():
 			continue
 		var d := Game.hdist(s.global_position, me.global_position)
 		var seen := false

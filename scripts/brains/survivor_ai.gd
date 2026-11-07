@@ -16,6 +16,8 @@ var _last_seen_killer := -100.0
 var _struggle_t := 0.0
 var _think_t := 0.0
 var _gen_pick: Node = null
+var _side_job: Node = null      # a chest or totem we're doing on the way
+var _hide_t := 0.0
 
 
 func m() -> VoidMatch:
@@ -23,6 +25,16 @@ func m() -> VoidMatch:
 
 
 func think(delta: float) -> void:
+	_decide(delta)
+	# a dropped pallet or a window in the way: vault it
+	if not me.want_interact and me.status == Survivor.Status.ALIVE and not me.is_hidden():
+		var ob = me.obstacle_ahead()
+		if ob and not ob.survivor_action(me).is_empty():
+			me.interact_hint = ob
+			me.want_interact = true
+
+
+func _decide(delta: float) -> void:
 	me.want_interact = false
 	me.want_item = false
 	me.want_sprint = false
@@ -52,6 +64,25 @@ func think(delta: float) -> void:
 	if sees or kd < 7.0:
 		_last_seen_killer = m().clock
 	threatened = (m().clock - _last_seen_killer) < 3.5 and kd < 22.0 and not k.is_carrying()
+	# hiding in a locker: wait until the killer is well away
+	if me.is_hidden():
+		state = "hiding"
+		me.stop()
+		_hide_t += delta
+		if (not sees and kd > 16.0 and _hide_t > 4.0) or _hide_t > 40.0:
+			me.interact_hint = me.locker
+			me.want_interact = true
+		return
+	_hide_t = 0.0
+	# the hatch is open and we're the last one: go
+	var h: Hatch = m().hatch
+	if h and h.state == Hatch.OPEN:
+		state = "hatch"
+		me.want_sprint = true
+		if me.navigate_to(h.global_position, delta, 0.7):
+			me.interact_hint = h
+			me.want_interact = true
+		return
 	if me.ability:
 		me.ability.ai_use(self, kd, threatened)
 	if me.item and me.item.ai_wants_use(self):
@@ -116,6 +147,22 @@ func think(delta: float) -> void:
 
 
 func _repair(delta: float, k: Killer, kd: float) -> void:
+	# a chest (if we carry no chip) or a lit totem close by: do it first
+	if _side_job == null or (_side_job is Chest and _side_job.opened) or (_side_job is Totem and _side_job.cleansed):
+		_side_job = null
+		for o in m().objects:
+			var d := Game.hdist(o.global_position, me.global_position)
+			if (o is Chest and not o.opened and me.item_data == null and d < 9.0) or (o is Totem and not o.cleansed and d < 7.0):
+				_side_job = o
+				break
+	if _side_job and kd > 14.0:
+		state = "chest" if _side_job is Chest else "totem"
+		var front: Vector3 = _side_job.global_transform * Vector3(0, 0, -0.85)
+		if me.navigate_to(m().snap_to_nav(front, front), delta, 0.4):
+			me.stop()
+			me.interact_hint = _side_job
+			me.want_interact = true
+		return
 	state = "repair"
 	_think_t -= delta
 	if _gen_pick == null or _gen_pick.completed or _gen_pick.blocked > 0.0 or _think_t <= 0.0:
@@ -154,6 +201,23 @@ func _repair(delta: float, k: Killer, kd: float) -> void:
 func _flee(delta: float, k: Killer) -> void:
 	state = "flee"
 	me.want_sprint = true
+	var kd := Game.hdist(k.global_position, me.global_position)
+	# throw a pallet down between us
+	if kd < 5.5:
+		for o in m().objects:
+			if o is Pallet and o.state == Pallet.UP and not o.survivor_action(me).is_empty():
+				me.interact_hint = o
+				me.want_interact = true
+				return
+	# out of sight with a locker close by: hide
+	if kd > 9.0 and not m().has_los(me.global_position + Vector3.UP * 1.5, k.global_position + Vector3.UP * 1.6):
+		var lk = _nearest(m().objects.filter(func(o): return o is Locker and not o.occupied and o.occupant == null))
+		if lk and Game.hdist(lk.global_position, me.global_position) < 6.0:
+			state = "hide"
+			if me.navigate_to(lk.exit_point(), delta, 0.5):
+				me.interact_hint = lk
+				me.want_interact = true
+			return
 	_flee_t -= delta
 	if _flee_to == Vector3.INF or _flee_t <= 0.0 or Game.hdist(me.global_position, _flee_to) < 2.0:
 		_flee_t = 3.0

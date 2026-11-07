@@ -293,7 +293,7 @@ func _h(text: String, size := 22) -> Label:
 func _refresh() -> void:
 	if _currency == null:
 		return
-	_currency.text = "%s BP   ·   %d ◆" % [CardUI._thousands(Profile.bloodpoints), Profile.shards]
+	_currency.text = "%s   ·   %s" % [CardUI.money(Profile.bloodpoints), CardUI.gold(Profile.shards)]
 	match station:
 		Station.PLAY:
 			_build_play()
@@ -396,13 +396,13 @@ func _build_play() -> void:
 	sl.step = 500
 	sl.value = mini(_bet_amount, int(sl.max_value))
 	sl.custom_minimum_size.x = 300
-	var wl := CardUI.label("Wager: %s BP" % CardUI._thousands(int(sl.value)), 15, C_GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	sl.value_changed.connect(func(x): _bet_amount = int(x); wl.text = "Wager: %s BP" % CardUI._thousands(int(x)))
+	var wl := CardUI.label("Wager: %s" % CardUI.money(int(sl.value)), 15, C_GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	sl.value_changed.connect(func(x): _bet_amount = int(x); wl.text = "Wager: %s" % CardUI.money(int(x)))
 	sl.drag_ended.connect(func(_c): _push_bet())
 	wr.add_child(sl)
 	wr.add_child(wl)
 	v.add_child(wr)
-	v.add_child(CardUI.label("Win: +wager · Lose: −wager · Draw: chips back. (2 sacrificed = draw)", 13, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(CardUI.label("Win: double your money · Lose: the house takes it · Push: money back. (2 survivors busted = push)", 13, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	if Net.is_host():
 		var ready := Net.everyone_ready()
 		v.add_child(_btn("START MATCH" if ready else "START (waiting for READY)", func(): Net.start_match(_map_choice), Vector2(0, 52), not ready))
@@ -446,7 +446,7 @@ func _build_loadout() -> void:
 		b.toggle_mode = true
 		b.button_pressed = _role == r[0]
 		top.add_child(b)
-	top.add_child(CardUI.label("   Click a card to equip it. Perks: up to 4.", 15, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	top.add_child(CardUI.label("   Click to equip. Up to 4 tonics.", 15, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	var lo := Profile.loadout(_role)
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -471,7 +471,7 @@ func _build_loadout() -> void:
 	if chd:
 		var skins := Catalog.skins_for(chd.id)
 		if skins.size() > 1:
-			body.add_child(_h("SKIN", 18))
+			body.add_child(_h("SUITE", 18))
 			var sr := HFlowContainer.new()
 			body.add_child(sr)
 			for s in skins:
@@ -480,7 +480,7 @@ func _build_loadout() -> void:
 				c.pressed.connect(func(): Profile.equip_skin(_role, s.id); Net.push_loadouts())
 				sr.add_child(c)
 	if _role == CharacterData.Role.SURVIVOR:
-		body.add_child(_h("ITEM", 18))
+		body.add_child(_h("CHIP", 18))
 		var ir := HFlowContainer.new()
 		body.add_child(ir)
 		var none := CardUI.card_back(Vector2(96, 116), Color(0.2, 0.1, 0.1), "NONE")
@@ -493,7 +493,7 @@ func _build_loadout() -> void:
 			t.pressed.connect(func(): Profile.equip_item(_role, it.id if lo.item != it.id else ""); Net.push_loadouts())
 			t.mouse_entered.connect(func(): _show_detail(it))
 			ir.add_child(t)
-	body.add_child(_h("PERKS  (%d / 4)" % lo.perks.filter(func(p): return p != "").size(), 18))
+	body.add_child(_h("TONICS  (%d / 4)" % lo.perks.filter(func(p): return p != "").size(), 18))
 	var pr := HFlowContainer.new()
 	body.add_child(pr)
 	for p in Catalog.perks_for(_role):
@@ -529,12 +529,12 @@ func _build_store() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	v.add_child(top)
-	for t in [["characters", "CHARACTERS"], ["perks", "PERKS"], ["items", "ITEMS"], ["skins", "SKINS"]]:
+	for t in [["characters", "CHARACTERS"], ["perks", "TONICS"], ["items", "CHIPS"], ["skins", "SUITES"]]:
 		var b := _btn(t[1], func(): _store_tab = t[0]; _refresh(), Vector2(150, 40))
 		b.toggle_mode = true
 		b.button_pressed = _store_tab == t[0]
 		top.add_child(b)
-	top.add_child(CardUI.label("   The bartender deals cards for bloodpoints.", 15, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	top.add_child(CardUI.label("   The bartender deals characters, pours tonics and racks up chips. Cash only.", 15, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(sc)

@@ -1,33 +1,53 @@
-[gd_resource type="Resource" script_class="KillerData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="KillerData" format=3 uid="uid://cq3oqhlf2efad"]
 
-[ext_resource type="Script" path="res://scripts/data/killer_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://chapters/re2/art/mrx_card.png" id="2"]
-[ext_resource type="Texture2D" path="res://chapters/re2/art/mrx_portrait.png" id="3"]
-[ext_resource type="PackedScene" path="res://assets/characters/mrx.glb" id="4"]
+[ext_resource type="Script" uid="uid://cvcgps65mes0m" path="res://scripts/data/killer_data.gd" id="1"]
+[ext_resource type="Resource" uid="uid://bgd71h74ccsvk" path="res://chapters/base/anims/default_idle.tres" id="1_r8icc"]
+[ext_resource type="Texture2D" uid="uid://c5fqhgqbplc3r" path="res://chapters/re2/art/mrx_card.png" id="2"]
+[ext_resource type="Resource" uid="uid://cbra3nynq7plo" path="res://chapters/base/anims/default_move.tres" id="2_hjdhc"]
+[ext_resource type="Texture2D" uid="uid://bco8ceib1vccc" path="res://chapters/re2/art/mrx_portrait.png" id="3"]
+[ext_resource type="Resource" uid="uid://35bj8ljfg7kj" path="res://chapters/base/anims/default_run.tres" id="3_nnqqj"]
+[ext_resource type="PackedScene" uid="uid://djueqftljpc67" path="res://assets/characters/mrx.glb" id="4"]
+[ext_resource type="Resource" uid="uid://bt5bdo4lfxw8g" path="res://chapters/base/anims/default_crouch.tres" id="4_3gxtt"]
+[ext_resource type="Resource" uid="uid://wxvfssii2lt3" path="res://chapters/base/anims/default_crouch_move.tres" id="5_pp66v"]
+[ext_resource type="Resource" uid="uid://g5btkdl0n4na" path="res://chapters/base/anims/default_work.tres" id="6_dj68x"]
+[ext_resource type="Resource" uid="uid://g4lkwe4rbbac" path="res://chapters/base/anims/default_downed.tres" id="7_lnnu8"]
+[ext_resource type="Resource" uid="uid://bupoly6o2v2et" path="res://chapters/base/anims/default_carried.tres" id="8_wh11p"]
+[ext_resource type="Resource" uid="uid://dcxjwkx2xsvl1" path="res://chapters/base/anims/default_hooked.tres" id="9_8vic0"]
+[ext_resource type="Resource" uid="uid://ba48o8bu15lg1" path="res://chapters/base/anims/default_carry.tres" id="10_ukq8i"]
+[ext_resource type="Resource" uid="uid://bg4dj0ww6lvdu" path="res://chapters/base/anims/default_swing.tres" id="11_xc63d"]
+[ext_resource type="Resource" uid="uid://dyuewyo7umhef" path="res://chapters/base/anims/default_stunned.tres" id="12_5gori"]
 
 [resource]
 script = ExtResource("1")
-id = "mrx"
-display_name = "Mr. X"
-role = 0
-is_free = true
-bloodpoint_cost = 0
-shard_cost = 0
-description = "An Unrelenting Killer, able to weaponize the Chase itself and become inevitably unstoppable, being able to resist any attempts of harm and hit survivors so hard that they get knocked back into a corner, limiting their escape."
-card_art = ExtResource("2")
-portrait = ExtResource("3")
-model_scene = ExtResource("4")
-body_color = Color(0.2, 0.2, 0.22, 1)
 move_speed = 4.4
-carry_speed_mult = 0.75
-terror_radius = 32.0
 attack_range = 3.0
 attack_angle = 85.0
 attack_cooldown = 2.5
-hook_range = 3.5
 camera_position = Vector3(0, 2.5, 0.1)
-field_of_view = 90.0
 body_height = 2.6
 power_name = "WIP"
 power_description = "WIP"
-power_cooldown = 0.0
+id = "mrx"
+display_name = "Mr. X"
+description = "An Unrelenting Killer, able to weaponize the Chase itself and become inevitably unstoppable, being able to resist any attempts of harm and hit survivors so hard that they get knocked back into a corner, limiting their escape."
+role = 0
+card_art = ExtResource("2")
+portrait = ExtResource("3")
+body_color = Color(0.2, 0.2, 0.22, 1)
+model_scene = ExtResource("4")
+animations = {
+"carried": ExtResource("8_wh11p"),
+"carry": ExtResource("10_ukq8i"),
+"crouch": ExtResource("4_3gxtt"),
+"crouch_move": ExtResource("5_pp66v"),
+"downed": ExtResource("7_lnnu8"),
+"hooked": ExtResource("9_8vic0"),
+"idle": ExtResource("1_r8icc"),
+"move": ExtResource("2_hjdhc"),
+"run": ExtResource("3_nnqqj"),
+"stunned": ExtResource("12_5gori"),
+"swing": ExtResource("11_xc63d"),
+"work": ExtResource("6_dj68x")
+}
+bloodpoint_cost = 0
+is_free = true

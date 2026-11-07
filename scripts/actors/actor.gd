@@ -42,6 +42,15 @@ var action_kind := ""
 var action_progress := 0.0
 var teleport_seq := 0
 
+# --- vaulting (pallets, windows): the host moves the actor over in an arc ---
+var vault_dur := 0.0           # 0 = not vaulting (host)
+var vault_t := 0.0
+var vault_from := Vector3.ZERO
+var vault_to := Vector3.ZERO
+var _vault_flag := false       # clients: vaulting (replicated)
+var _vault_col := Vector2i.ZERO
+var _done_target: Node = null  # the last map object we finished an action on (until E is let go)
+
 # --- networking ---
 var _net_pos := Vector3.ZERO   # last position reported by the owning client (host side)
 var _net_yaw := 0.0
@@ -127,6 +136,8 @@ func _physics_process(delta: float) -> void:
 			if speed_mods[k].time <= 0.0:
 				speed_mods.erase(k)
 		host_update(delta)
+		if vault_dur > 0.0:
+			_update_vault(delta)
 		ext_mult = compute_ext_mult()
 		if peer != 0 and not is_local:
 			if free_moving():
@@ -187,6 +198,53 @@ func teleport(pos: Vector3) -> void:
 	_prev_pos = pos
 	teleport_seq += 1
 	_net_have = false
+
+
+# ---------------------------------------------------------------- vaulting
+func is_vaulting() -> bool:
+	return vault_dur > 0.0 if is_host() else _vault_flag
+
+
+## Host: climb over to `to` in `dur` seconds (can't be stopped).
+func start_vault(to: Vector3, dur: float) -> void:
+	vault_from = global_position
+	vault_to = to
+	vault_t = 0.0
+	vault_dur = maxf(0.1, dur)
+	_vault_col = Vector2i(collision_layer, collision_mask)
+	collision_layer = 0
+	collision_mask = 0
+	var d := Game.flat(to - vault_from)
+	if d.length() > 0.01:
+		rotation.y = atan2(-d.x, -d.z)
+
+
+func _update_vault(delta: float) -> void:
+	vault_t += delta
+	var p := clampf(vault_t / vault_dur, 0.0, 1.0)
+	global_position = vault_from.lerp(vault_to, p) + Vector3.UP * sin(p * PI) * 0.5
+	if p >= 1.0:
+		vault_dur = 0.0
+		collision_layer = _vault_col.x
+		collision_mask = _vault_col.y
+		teleport(vault_to)
+
+
+## Bots: a pallet / window right in the way of where we're walking, or null.
+func obstacle_ahead():
+	var mt := m()
+	if mt == null or move_dir.length() < 0.1:
+		return null
+	for o in mt.objects:
+		if not o.blocks_path():
+			continue
+		var to := Game.flat(o.global_position - global_position)
+		var d := to.length()
+		if d > 1.9 or absf(o.global_position.y - global_position.y) > 1.5:
+			continue
+		if d < 0.4 or Game.flat(move_dir).normalized().dot(to / d) > 0.25:
+			return o
+	return null
 
 
 # ---------------------------------------------------------------- movement
@@ -375,7 +433,7 @@ func build_body(color: Color, radius: float, height: float, model: PackedScene) 
 	add_child(cs)
 	rig = CharacterRig.new()
 	add_child(rig)
-	rig.setup(model, height, color)
+	rig.setup(model, height, color, data.animations if data else {})
 	aura = MeshInstance3D.new()
 	var am := CapsuleMesh.new()
 	am.radius = radius * 1.4

@@ -19,6 +19,16 @@ static func get_stream(kind: String) -> AudioStream:
 			s = _make(1.6, func(t: float) -> float:
 				var env := minf(1.0, t * 6.0) * exp(-t * 1.6)
 				return env * (sin(TAU * 55.0 * t) * 0.6 + sin(TAU * 110.0 * t + sin(TAU * 7.0 * t)) * 0.3))
+		"pallet":
+			s = _make(0.5, func(t: float) -> float:
+				return exp(-t * 9.0) * (sin(TAU * 70.0 * t) * 0.7 + (randf() * 2.0 - 1.0) * 0.5))
+		"break":
+			s = _make(0.6, func(t: float) -> float:
+				var crack := exp(-fmod(t, 0.12) * 40.0) * (randf() * 2.0 - 1.0)
+				return crack * exp(-t * 3.0) * 0.9)
+		"vault":
+			s = _make(0.3, func(t: float) -> float:
+				return sin(PI * t / 0.3) * (randf() * 2.0 - 1.0) * 0.35)
 		"hit":
 			s = _make(0.25, func(t: float) -> float:
 				return exp(-t * 18.0) * (randf() * 2.0 - 1.0) * 0.8)

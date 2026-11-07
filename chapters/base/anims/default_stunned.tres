@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="AnimClip" format=3 uid="uid://dyuewyo7umhef"]
+
+[ext_resource type="Script" uid="uid://uqnfru1g1awb" path="res://scripts/content/anim_clip.gd" id="1_1i13g"]
+
+[resource]
+script = ExtResource("1_1i13g")
+id = "default_stunned"
+display_name = "Default stunned"
+length = 2.0
+keys = [{
+"i": "smooth",
+"root": Vector3(0, 0, 0),
+"rot": {
+"head": Quaternion(0.055579927, 0.25492966, -0.019259974, 0.9651688),
+"l_arm": Quaternion(0.23556076, -0.52162164, 0.2183707, 0.7904026),
+"l_fore": Quaternion(-0.027650021, -0.8112106, -0.2717202, 0.5170504),
+"l_hand": Quaternion(0.68528736, -0.019619925, -0.079749696, 0.72362727),
+"l_index1": Quaternion(0.008820025, 0.0074600214, -0.07303021, 0.99726284),
+"l_index2": Quaternion(0.017339977, -0.1381398, 0.057009917, 0.98861855),
+"r_arm": Quaternion(0.056399684, 0.21355881, -0.38357785, 0.896705),
+"r_fore": Quaternion(-0.12018029, 0.7957519, 0.15058036, 0.57416135),
+"r_hand": Quaternion(-0.12931009, -0.020630015, 0.31659025, 0.93948066),
+"r_middle3": Quaternion(0.15931007, -0.04733002, -0.29739016, 0.9401805),
+"spine": Quaternion(0.058700006, 0.0029800006, -0.0047000004, 0.99826014)
+},
+"t": 0.0
+}, {
+"i": "smooth",
+"root": Vector3(0, 0, 0),
+"rot": {
+"head": Quaternion(-0.010969973, 0.24836938, 0.036969908, 0.96789753),
+"l_arm": Quaternion(0.22741935, -0.4890486, 0.33399904, 0.7730178),
+"l_fore": Quaternion(0.09133988, 0.8343989, 0.26809964, -0.4728194),
+"l_hand": Quaternion(0.68528736, -0.019619925, -0.079749696, 0.72362727),
+"l_index1": Quaternion(0.008820025, 0.0074600214, -0.07303021, 0.99726284),
+"l_index2": Quaternion(0.017339977, -0.1381398, 0.057009917, 0.98861855),
+"r_arm": Quaternion(0.056399684, 0.21355881, -0.38357785, 0.896705),
+"r_fore": Quaternion(-0.21707948, 0.7605882, 0.12313971, 0.59934855),
+"r_hand": Quaternion(-0.12931009, -0.020630015, 0.31659025, 0.93948066),
+"r_middle3": Quaternion(0.15931007, -0.04733002, -0.29739016, 0.9401805),
+"spine": Quaternion(0.10813987, -0.0027799967, -0.009239988, 0.9940888)
+},
+"t": 1.0
+}]

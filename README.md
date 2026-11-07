@@ -72,6 +72,8 @@ scripts/
   objectives/    generator.gd, hook.gd, exit_gate.gd
   lobby/         casino_lobby.gd (the three stations), card_ui.gd (cards & chips)
   powers/        base classes for perks, items, killer powers, survivor abilities
+  content/       anim_clip.gd (animation clips for the rig)
+addons/voidbound_workshop/   the editor Workshop (cards, animations, map dock)
 tools/           build_nav.gd, place_spots.gd, check_scripts.gd (map + script helpers)
 refrence/        the original Unity project (ignored by Godot; the casino reads its textures)
 ```
@@ -82,7 +84,8 @@ card an `effect_script` / `power_script` (see the template).
 
 The Unity animation clips were not in the repo, so characters are animated procedurally
 (`character_rig.gd`: walk, crouch, repair, hooked, downed, carried, swing). Any humanoid model with
-standard bone names works.
+standard bone names works. Any state can be replaced by a clip from the editor Workshop's animation editor
+or by an animation stored inside the model.
 
 ## Test commands
 
@@ -93,4 +96,34 @@ godot --headless -- --nettest-host        &  godot --headless -- --nettest-clien
 ```
 
 ## Adding content
+
+### The Workshop (inside the Godot editor)
+Names used in the game: chapters (the folders, once "decks"), **characters**, **suites** (skins, with a
+suit ♠ ♥ ♣ ♦ ★), **tonics** (perks, poured at the bar) and **chips** (items). The code keeps its old
+class names (SkinData, PerkData, ItemData).
+
+The `addons/voidbound_workshop` plugin adds a **Workshop** screen to the editor's top bar (next to
+2D / 3D / Script) and a **Voidbound Map** dock to the 3D view. Everything it makes is ordinary project
+files in a chapter folder, exactly like the hand-made ones. Tabs:
+
+- **CHARACTERS** — *model in, character out*: pick a .glb / .gltf / .fbx; it's copied into the chapter,
+  imported, fitted to the height and shown on the game's rig. All the Unity stats, sounds, prices.
+  Abilities / powers: **New…** writes a script with every hook ready. **TEST IN A MATCH**.
+- **SUITES** — a character's looks: another model, card art or colour, and its suit.
+- **TONICS** — *icon in, tonic out*; **New…** writes the effect script.
+- **CHIPS** — *icon in, chip out*; charges, colour, effect script.
+- **ANIMATIONS** — pose joints and key them on a timeline, import animations from model files,
+  choose which clip plays for each state (works on Hunk and Mr. X too).
+- **MAPS** — every map: name, description, picture, spot checks, open in 3D, test, delete.
+  Building happens in the 3D view with the **Voidbound Map** dock (spots, auto-place, navigation).
+- **CHAPTERS** — rename, reorder, colour, suit, on/off, new, delete, and **Clean up leftover files**
+  (the stubs listed in `OBSOLETE_FILES.txt`).
+
+Every list shows all chapters, built-in ones included, and every entry has a ✕ to delete it. Deleting
+moves files to the system trash and offers to take along the files only that card used. The editor
+won't let you delete the last killer, survivor or map.
+
+The test buttons run the main scene with `-- --test-map=<id> --seat=0|1` or `-- --as=<character id>`.
+
+### Chapters (in the Godot editor)
 See `chapters/_template/README.md`. Copy the folder, rename, add cards and maps — no engine code.

@@ -1,0 +1,19 @@
+{
+	"id": "my_deck",
+	"display_name": "My Deck",
+	"subtitle": "",
+	"description": "",
+	"order": 50,
+	"suit": "★",
+	"deck_color": "#5a2a6e",
+	"enabled": true,
+	"version": 1,
+	"characters": [],
+	"skins": [],
+	"perks": [],
+	"items": [],
+	"maps": [],
+	"overrides": {
+		"animations": {}
+	}
+}

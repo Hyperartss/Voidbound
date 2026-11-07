@@ -8,8 +8,13 @@ extends Resource
 @export var display_name := ""
 @export_multiline var description := ""
 @export var role: CharacterData.Role = CharacterData.Role.SURVIVOR
-## Diamond-style icon (~256x256 with transparency).
+## The tonic's label art: drawn on the bottle's paper label (~256x256, transparent).
 @export var icon: Texture2D
+## Your own picture of the whole tonic (a bottle PNG, ~512x640, transparent
+## background; start from res://templates/tonic_blank.png). Replaces the drawn bottle.
+@export var art: Texture2D
+## Colour of the drink in the bottle. Fully transparent = the chapter's colour.
+@export var drink_color := Color(0, 0, 0, 0)
 ## Character id this perk is "taught" by (shown on the card). Empty = general perk.
 @export var owner_character := ""
 ## Script extending PerkEffect (res://scripts/powers/perk_effect.gd).

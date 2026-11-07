@@ -8,6 +8,12 @@ extends CharacterData
 @export_group("Killer Stats")
 @export var move_speed := 4.6
 @export_range(0.5, 1.0, 0.01) var carry_speed_mult := 0.75
+## Nudge where a carried survivor sits, in metres (x = right, y = up, z = back).
+## The default spot is on top of the left shoulder, found from the model.
+@export var carry_offset := Vector3.ZERO
+## Tip the carried survivor head-down (positive) or head-up (negative), in degrees.
+## 0 = lying level across the top of the shoulder.
+@export_range(-45.0, 45.0, 1.0) var carry_tilt := 0.0
 @export var terror_radius := 32.0
 @export var attack_range := 2.5
 ## Full cone angle in degrees.

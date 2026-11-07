@@ -8,6 +8,9 @@ extends Node
 ##   --nettest-host           host online, start when a client is ready, quit after 40s
 ##   --nettest-client=<ip>    join, ready up, let a bot drive your survivor, quit after 35s
 ##   --shots=DIR              screenshot tour of the lobby and a match
+##   --test-map=<id>          practice match on that map (the Workshop's TEST buttons use this)
+##   --as=<character id>      ...playing this character (picks the side for you)
+##   --seat=0|1               ...as the killer (0) or a survivor (1)
 
 var lobby: CasinoLobby
 var current: VoidMatch = null
@@ -22,6 +25,10 @@ var _shot_step := 0
 var _shot_t := 0.0
 var _t := 0.0
 var _message := ""
+var _test := false
+var _test_map := ""
+var _test_as := ""
+var _test_seat := 1
 
 
 func _ready() -> void:
@@ -44,6 +51,15 @@ func _ready() -> void:
 		elif a == "--shots-match":
 			_shot_step = 6
 			_shot_t = 7.05
+		elif a.begins_with("--test-map="):
+			_test = true
+			_test_map = a.get_slice("=", 1)
+		elif a.begins_with("--as="):
+			_test = true
+			_test_as = a.get_slice("=", 1)
+		elif a.begins_with("--seat="):
+			_test = true
+			_test_seat = int(a.get_slice("=", 1))
 	Net.match_requested.connect(_start_match)
 	Net.left_session.connect(_on_left_session)
 	if _autotest or _smoke != "" or _shots != "" or _nettest != "":
@@ -63,7 +79,29 @@ func _ready() -> void:
 	elif _nettest == "client":
 		Game.player_name = "Client"
 		Net.join(_nettest_ip)
+	elif _test:
+		_start_test()
 	elif _shots == "":
+		_open_lobby()
+
+
+## Editor TEST buttons: straight into a practice match (bots in the other seats).
+func _start_test() -> void:
+	if _test_as != "":
+		var ch := Catalog.character(_test_as)
+		if ch:
+			# only for this run, the saved profile isn't touched
+			var lo := Profile.loadout(ch.role)
+			lo.character = ch.id
+			var sk := Catalog.default_skin(ch.id)
+			lo.skin = sk.id if sk else ""
+			_test_seat = 0 if ch.is_killer() else 1
+		else:
+			push_warning("[Voidbound] --as: no character '%s'" % _test_as)
+	Net.host(false)
+	Net.request_seat(_test_seat)
+	Net.start_match(_test_map)
+	if current == null:
 		_open_lobby()
 
 
@@ -95,7 +133,7 @@ func _start_match(config: Dictionary) -> void:
 
 
 func _on_finished(r: Dictionary) -> void:
-	if not (_autotest or _smoke != "" or _shots != "" or _nettest != ""):
+	if not (_autotest or _smoke != "" or _shots != "" or _nettest != "" or _test):
 		Profile.stats.matches += 1
 		var me: Actor = current.local_actor
 		if me is Survivor and me.status == Survivor.Status.ESCAPED:

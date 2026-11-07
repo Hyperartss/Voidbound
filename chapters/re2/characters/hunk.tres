@@ -1,31 +1,54 @@
-[gd_resource type="Resource" script_class="SurvivorData" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="SurvivorData" format=3 uid="uid://8qu5dq0dp3q3"]
 
-[ext_resource type="Script" path="res://scripts/data/survivor_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://chapters/re2/art/hunk_card.png" id="2"]
-[ext_resource type="Texture2D" path="res://chapters/re2/art/hunk_hud.png" id="3"]
-[ext_resource type="PackedScene" path="res://assets/characters/hunk.glb" id="4"]
-[ext_resource type="AudioStream" path="res://chapters/re2/audio/HunkHurt.wav" id="5"]
-[ext_resource type="AudioStream" path="res://chapters/re2/audio/HunkDie.wav" id="6"]
+[ext_resource type="Script" uid="uid://ca5rlqswbpimt" path="res://scripts/data/survivor_data.gd" id="1"]
+[ext_resource type="Resource" uid="uid://g5btkdl0n4na" path="res://chapters/base/anims/default_work.tres" id="1_n1ufs"]
+[ext_resource type="Resource" uid="uid://bgd71h74ccsvk" path="res://chapters/base/anims/default_idle.tres" id="2_niej3"]
+[ext_resource type="Texture2D" uid="uid://ch6gg0me27g6i" path="res://chapters/re2/art/hunk_hud.png" id="3"]
+[ext_resource type="Resource" uid="uid://cbra3nynq7plo" path="res://chapters/base/anims/default_move.tres" id="3_0xeqo"]
+[ext_resource type="PackedScene" uid="uid://citqwq7q5fwye" path="res://assets/characters/hunk.glb" id="4"]
+[ext_resource type="Resource" uid="uid://35bj8ljfg7kj" path="res://chapters/base/anims/default_run.tres" id="4_mtjru"]
+[ext_resource type="AudioStream" uid="uid://bwa5npobdjpxy" path="res://chapters/re2/audio/HunkHurt.wav" id="5"]
+[ext_resource type="Resource" uid="uid://bt5bdo4lfxw8g" path="res://chapters/base/anims/default_crouch.tres" id="5_xq3hi"]
+[ext_resource type="AudioStream" uid="uid://c3dy4rtbvulkv" path="res://chapters/re2/audio/HunkDie.wav" id="6"]
+[ext_resource type="Resource" uid="uid://wxvfssii2lt3" path="res://chapters/base/anims/default_crouch_move.tres" id="6_rx1rw"]
+[ext_resource type="Resource" uid="uid://g4lkwe4rbbac" path="res://chapters/base/anims/default_downed.tres" id="7_o4chl"]
+[ext_resource type="Resource" uid="uid://bupoly6o2v2et" path="res://chapters/base/anims/default_carried.tres" id="8_0kiqn"]
+[ext_resource type="Resource" uid="uid://dcxjwkx2xsvl1" path="res://chapters/base/anims/default_hooked.tres" id="9_4ewdb"]
+[ext_resource type="Resource" uid="uid://ba48o8bu15lg1" path="res://chapters/base/anims/default_carry.tres" id="10_du2j0"]
+[ext_resource type="Resource" uid="uid://bg4dj0ww6lvdu" path="res://chapters/base/anims/default_swing.tres" id="11_chyd3"]
+[ext_resource type="Resource" uid="uid://dyuewyo7umhef" path="res://chapters/base/anims/default_stunned.tres" id="12_ji3e4"]
+[ext_resource type="Texture2D" uid="uid://ct2nx6qe0ofoe" path="res://chapters/re2/art/hunk_portrait.png" id="13_xq3hi"]
 
 [resource]
 script = ExtResource("1")
-id = "hunk"
-display_name = "Hunk"
-role = 1
-description = "W.I.P"
-is_free = true
-bloodpoint_cost = 0
-shard_cost = 0
-card_art = ExtResource("2")
-portrait = ExtResource("3")
-model_scene = ExtResource("4")
-body_color = Color(0.18, 0.2, 0.19, 1)
 walk_speed = 2.3
-sprint_speed = 4.0
+sprint_speed = 5.2
 crouch_speed = 1.1
-injured_speed_mult = 0.7
-repair_speed_mult = 1.0
+injured_speed_mult = 0.9
 heal_speed_mult = 1.05
 unhook_speed_mult = 1.05
 hurt_sound = ExtResource("5")
 sacrifice_sound = ExtResource("6")
+id = "hunk"
+display_name = "Hunk"
+description = "W.I.P"
+card_art = ExtResource("13_xq3hi")
+portrait = ExtResource("3")
+body_color = Color(0.18039216, 0.2, 0.1882353, 1)
+model_scene = ExtResource("4")
+animations = {
+"carried": ExtResource("8_0kiqn"),
+"carry": ExtResource("10_du2j0"),
+"crouch": ExtResource("5_xq3hi"),
+"crouch_move": ExtResource("6_rx1rw"),
+"downed": ExtResource("7_o4chl"),
+"hooked": ExtResource("9_4ewdb"),
+"idle": ExtResource("2_niej3"),
+"move": ExtResource("3_0xeqo"),
+"run": ExtResource("4_mtjru"),
+"stunned": ExtResource("12_ji3e4"),
+"swing": ExtResource("11_chyd3"),
+"work": ExtResource("1_n1ufs")
+}
+bloodpoint_cost = 0
+is_free = true

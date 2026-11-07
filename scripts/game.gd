@@ -61,6 +61,34 @@ const KICK_TIME := 1.8
 const WIGGLE_STUN := 3.0
 const KILLER_SIGHT := 30.0          # how far bots can spot a survivor
 
+# --- map objects (DBD) ---
+const PALLET_DROP_TIME := 0.15      # hold E in a pallet's gap to throw it down
+const PALLET_STUN := 2.0            # a killer under a falling pallet is stunned this long
+const PALLET_BREAK_TIME := 2.6      # killer: smash a dropped pallet
+const VAULT_FAST := 0.5             # survivor vaulting while sprinting (loud)
+const VAULT_SLOW := 0.95            # survivor vaulting from a walk
+const KILLER_VAULT_TIME := 1.7      # killers can climb through windows, slowly (not pallets)
+const LOCKER_ENTER_TIME := 0.8
+const LOCKER_EXIT_TIME := 0.6
+const LOCKER_SEARCH_TIME := 1.2     # killer: open a locker (grabs whoever is inside)
+const CHEST_TIME := 8.0             # survivor: search a chest for a chip
+const TOTEM_TIME := 14.0            # survivor: cleanse a totem
+const HATCH_JUMP_TIME := 1.0
+const HATCH_CLOSE_TIME := 2.0       # killer: slam the hatch (the exit gates get power)
+const CHESTS_ON_MAP := 3            # each match picks this many of the chest spots
+const TOTEMS_ON_MAP := 5            # ... and this many totem spots, and 1 hatch spot
+const GEN_SPACING := 16.0           # random generators try to stay this far apart
+
+# --- chase / bloodlust ---
+# Survivors outrun the killer (even injured), so a long chase slowly tips
+# toward the killer: every BLOODLUST_TIER_TIME of unbroken chase adds a tier.
+# Landing a hit, getting stunned, picking someone up or losing the chase resets it.
+const CHASE_RANGE := 24.0           # a survivor this close and in view starts / keeps a chase
+const CHASE_LOSE_TIME := 4.0        # chase ends after this long without seeing anyone
+const BLOODLUST_TIER_TIME := 10.0   # seconds of chase per tier
+const BLOODLUST_STEP := 0.05        # +5% killer speed per tier
+const BLOODLUST_MAX_TIER := 3
+
 # --- bloodpoints ---
 const BP_BASE := 1500
 const BP_PER_REPAIR := 6000         # per whole generator's worth of repair
@@ -71,6 +99,10 @@ const BP_GATE := 1000
 const BP_HIT := 400
 const BP_HOOK := 1500
 const BP_KILL := 2500
+const BP_CHEST := 750
+const BP_TOTEM := 1000
+const BP_PALLET_STUN := 1000
+const BP_BREAK := 300
 
 var current_match = null
 ## Debug: force which killer the bots use (--killer=<id>).

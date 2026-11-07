@@ -32,6 +32,8 @@ var killer: Killer
 var generators: Array = []
 var hooks: Array = []
 var gates: Array = []
+var objects: Array = []         # MapObject: pallets, windows, lockers, chests, totems, the hatch
+var hatch: Hatch = null
 var patrol_points: Array = []
 var local_actor: Actor = null
 var local_brain: PlayerBrain = null
@@ -79,10 +81,10 @@ func _build() -> void:
 	add_child(hud)
 	while NavigationServer3D.map_get_iteration_id(_nav_map) == 0:
 		await get_tree().physics_frame
-	for o in generators + hooks + gates:
+	for o in generators + hooks + gates + objects:
 		o.global_position = _ground(o.global_position)
-	for p in _markers("spot_generator") + _markers("spot_hook") + _markers("spot_gate"):
-		patrol_points.append(snap_to_nav(p.global_position, p.global_position))
+	for o in generators + hooks + gates:
+		patrol_points.append(snap_to_nav(o.global_position, o.global_position))
 	running = true
 	if is_host:
 		_wait_t = 20.0
@@ -100,31 +102,171 @@ func _markers(group: String) -> Array:
 
 
 func _spawn_objectives() -> void:
-	var gspots := _markers("spot_generator")
-	# same random pick on every machine (shared seed)
-	var order := range(gspots.size())
-	order.shuffle()
-	for i in mini(Game.GENS_ON_MAP, gspots.size()):
-		var mk: Node3D = gspots[order[i]]
+	# the same random picks on every machine (shared seed)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(config.get("seed", 0)) * 7919 + 17
+	for xf in _generator_places(rng):
 		var g := Generator.new()
 		g.index = generators.size()
 		add_child(g)
-		g.global_transform = Transform3D(Basis(Vector3.UP, mk.global_rotation.y), mk.global_position)
+		g.global_transform = xf
 		g.repaired.connect(_on_gen_repaired)
 		generators.append(g)
 	for mk in _markers("spot_hook"):
 		var h := Hook.new()
 		h.index = hooks.size()
 		add_child(h)
-		h.global_transform = Transform3D(Basis(Vector3.UP, mk.global_rotation.y), mk.global_position)
+		h.global_transform = _flat_xf(mk)
 		hooks.append(h)
 	for mk in _markers("spot_gate"):
 		var gt := ExitGate.new()
 		gt.index = gates.size()
 		add_child(gt)
-		gt.global_transform = Transform3D(Basis(Vector3.UP, mk.global_rotation.y), mk.global_position)
+		gt.global_transform = _flat_xf(mk)
 		gt.opened.connect(_on_gate_opened)
 		gates.append(gt)
+	# DBD map pieces
+	for mk in _markers("spot_pallet"):
+		_add_object(Pallet.new(), mk)
+	for mk in _markers("spot_window"):
+		_add_object(VaultWindow.new(), mk)
+	for mk in _markers("spot_locker"):
+		_add_object(Locker.new(), mk)
+	for mk in _pick(_markers("spot_chest"), Game.CHESTS_ON_MAP, rng):
+		_add_object(Chest.new(), mk)
+	for mk in _pick(_markers("spot_totem"), Game.TOTEMS_ON_MAP, rng):
+		_add_object(Totem.new(), mk)
+	for mk in _pick(_markers("spot_hatch"), 1, rng):
+		hatch = _add_object(Hatch.new(), mk) as Hatch
+
+
+func _flat_xf(mk: Node3D) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, mk.global_rotation.y), mk.global_position)
+
+
+func _add_object(o: MapObject, mk: Node3D) -> MapObject:
+	o.index = objects.size()
+	add_child(o)
+	o.global_transform = _flat_xf(mk)
+	objects.append(o)
+	return o
+
+
+## `n` of `list`, picked at random.
+func _pick(list: Array, n: int, rng: RandomNumberGenerator) -> Array:
+	var l := list.duplicate()
+	for i in range(l.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = l[i]
+		l[i] = l[j]
+		l[j] = t
+	return l.slice(0, mini(n, l.size()))
+
+
+## Where this match's generators go. The map says how (its "vb_gens" setting):
+##   "random" (default)  anywhere on the walkable area, spread out
+##   "spots"             only at the generator spots placed in the level editor
+##   "mixed"             the spots first, the rest at random
+func _generator_places(rng: RandomNumberGenerator) -> Array:
+	var mode := str(map_root.get_meta("vb_gens", "random"))
+	var out := []
+	if mode != "random":
+		for mk in _pick(_markers("spot_generator"), Game.GENS_ON_MAP, rng):
+			out.append(_flat_xf(mk))
+		if mode == "spots" and out.size() >= Game.GENS_REQUIRED:
+			return out
+	var need := Game.GENS_ON_MAP - out.size()
+	if need > 0:
+		out.append_array(_random_gen_places(need, out, rng))
+	return out
+
+
+## Random spots on the walkable area: spread apart, away from spawns and other
+## objects, with room around them. Deterministic (same picks on every machine).
+func _random_gen_places(n: int, taken: Array, rng: RandomNumberGenerator) -> Array:
+	var tris := _nav_triangles()
+	if tris.is_empty():
+		return []
+	var total := 0.0
+	for t in tris:
+		total += t[3]
+	var avoid := []
+	for mk in _markers("spot_survivor") + _markers("spot_killer"):
+		avoid.append([mk.global_position, 8.0])
+	for mk in _markers("spot_hook") + _markers("spot_gate") + _markers("spot_pallet") + _markers("spot_window") \
+			+ _markers("spot_locker") + _markers("spot_chest") + _markers("spot_totem") + _markers("spot_hatch"):
+		avoid.append([mk.global_position, 3.5 if mk.is_in_group("spot_gate") else 2.5])
+	var chosen: Array = []
+	for xf in taken:
+		chosen.append((xf as Transform3D).origin)
+	var out := []
+	var space := get_world_3d().direct_space_state
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.4, 1.0, 2.0)       # the generator plus room to stand at it
+	var spacing := Game.GEN_SPACING
+	var tries := 0
+	while out.size() < n and tries < 1500:
+		tries += 1
+		if tries % 300 == 0:
+			spacing *= 0.7                     # small map: let them sit closer
+		# a point on a random triangle, bigger triangles more often
+		var r := rng.randf() * total
+		var tri: Array = tris[tris.size() - 1]
+		for t in tris:
+			r -= t[3]
+			if r <= 0.0:
+				tri = t
+				break
+		var u := rng.randf()
+		var v := rng.randf()
+		if u + v > 1.0:
+			u = 1.0 - u
+			v = 1.0 - v
+		var p: Vector3 = tri[0] + (tri[1] - tri[0]) * u + (tri[2] - tri[0]) * v
+		var yaw := rng.randf() * TAU
+		var ok := true
+		for c in chosen:
+			if (c as Vector3).distance_to(p) < spacing:
+				ok = false
+				break
+		if ok:
+			for a in avoid:
+				if (a[0] as Vector3).distance_to(p) < float(a[1]):
+					ok = false
+					break
+		if ok:
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = shape
+			q.transform = Transform3D(Basis(Vector3.UP, yaw), p + Vector3.UP * 0.75)
+			q.collision_mask = Game.L_WORLD
+			if not space.intersect_shape(q, 1).is_empty():
+				ok = false
+		if ok:
+			chosen.append(p)
+			out.append(Transform3D(Basis(Vector3.UP, yaw), p))
+	return out
+
+
+## The walkable area as triangles: [a, b, c, area] in world space.
+func _nav_triangles() -> Array:
+	var regs := map_root.find_children("*", "NavigationRegion3D", true, false)
+	var out := []
+	for reg in regs:
+		var nm: NavigationMesh = reg.navigation_mesh
+		if nm == null:
+			continue
+		var xf: Transform3D = reg.global_transform
+		var verts := nm.get_vertices()
+		for i in nm.get_polygon_count():
+			var poly := nm.get_polygon(i)
+			for j in range(1, poly.size() - 1):
+				var a: Vector3 = xf * verts[poly[0]]
+				var b: Vector3 = xf * verts[poly[j]]
+				var c: Vector3 = xf * verts[poly[j + 1]]
+				var area := (b - a).cross(c - a).length() * 0.5
+				if area > 0.01:
+					out.append([a, b, c, area])
+	return out
 
 
 func _spawn_actors() -> void:
@@ -237,6 +379,7 @@ func _physics_process(delta: float) -> void:
 		_debug_dump()
 	if not gates_powered and (gens_done >= Game.GENS_REQUIRED or time_left <= Game.GATES_FORCED_AT):
 		_power_gates()
+	_check_hatch()
 	if time_left <= 0.0:
 		time_left = 0.0
 		_collapse()
@@ -256,6 +399,34 @@ func _on_gen_repaired(g: Generator) -> void:
 	for a in actors:
 		a.perk_event("gen_done")
 	play_sound_at(g.global_position, "gen", 0.0)
+
+
+## The hatch opens once only one survivor is left in the match.
+func _check_hatch() -> void:
+	if hatch == null or hatch.state != Hatch.HIDDEN:
+		return
+	var left := survivors.filter(func(s): return not s.is_out())
+	if left.size() == 1 and survivors.size() > 1:
+		hatch.reveal()
+		feed("Somewhere, the hatch creaks open...")
+		flash("THE HATCH IS OPEN", Color(0.6, 0.8, 1.0))
+
+
+func on_hatch_closed() -> void:
+	feed("%s slammed the hatch shut." % killer.display_name)
+	if not gates_powered:
+		_power_gates()
+
+
+## Host: a chest hands out a random chip (same on every machine via an event).
+func give_random_item(s) -> void:
+	var pool: Array = Catalog.items.filter(func(it): return it != null)
+	if pool.is_empty():
+		return
+	var it: ItemData = pool.pick_random()
+	s.equip_item(it)
+	feed("%s found a %s." % [s.display_name, it.display_name])
+	Net.send_event("item", [s.slot, it.id])
 
 
 func _power_gates() -> void:
@@ -345,13 +516,13 @@ func _finish() -> void:
 		lines.append({"slot": s.slot, "name": s.display_name, "player": s.player_name,
 				"outcome": "ESCAPED" if s.status == Survivor.Status.ESCAPED else "SACRIFICED"})
 	var winner := "draw"
-	var verdict := "A HOLLOW DRAW"
+	var verdict := "PUSH — NOBODY TAKES THE POT"
 	if dead >= 3:
 		winner = "killer"
-		verdict = "THE VOID FEASTS"
+		verdict = "THE HOUSE WINS"
 	elif dead <= 1:
 		winner = "survivors"
-		verdict = "THE SURVIVORS ESCAPE"
+		verdict = "THE SURVIVORS CASH OUT"
 	var common := {"verdict": verdict, "winner": winner, "dead": dead, "escaped": escaped, "gens": gens_done,
 			"time": clock, "survivors": lines, "killer": killer.display_name, "killer_player": killer.player_name}
 	# personal bloodpoints for every player
@@ -361,7 +532,7 @@ func _finish() -> void:
 			per_peer[a.peer] = _bp_lines(a, common)
 	for id in Net.players:
 		if not per_peer.has(id):
-			per_peer[id] = [["Watched the table", 500]]
+			per_peer[id] = [["Watched from the rail", 500]]
 	for id in per_peer:
 		var r := common.duplicate()
 		r.bp_lines = per_peer[id]
@@ -371,7 +542,7 @@ func _finish() -> void:
 			var won: bool = (bet[0] == "killer" and winner == "killer") or (bet[0] == "survivors" and winner == "survivors")
 			var side := "the killer" if bet[0] == "killer" else "the survivors"
 			if winner == "draw":
-				r.bet_line = "Your bet on %s: DRAW — chips returned" % side
+				r.bet_line = "Your bet on %s: PUSH — money back" % side
 			elif won:
 				r.bet_line = "Your bet on %s: PAID OUT" % side
 				r.bp_lines.append(["Bet won", bet[1]])
@@ -410,6 +581,9 @@ func _bp_lines(a: Actor, _common: Dictionary) -> Array:
 		out.append(["Rescues", sc.rescues * Game.BP_RESCUE])
 		out.append(["Heals", sc.heals * Game.BP_HEAL])
 		out.append(["Gates", sc.gates * Game.BP_GATE])
+		out.append(["Chests", sc.get("chests", 0) * Game.BP_CHEST])
+		out.append(["Totems", sc.get("totems", 0) * Game.BP_TOTEM])
+		out.append(["Pallet stuns", sc.get("pallet_stuns", 0) * Game.BP_PALLET_STUN])
 		if sc.escaped:
 			out.append(["Escaped", Game.BP_ESCAPE])
 	else:
@@ -418,7 +592,8 @@ func _bp_lines(a: Actor, _common: Dictionary) -> Array:
 		out.append(["Dealt in", Game.BP_BASE])
 		out.append(["Hits", st.hits * Game.BP_HIT])
 		out.append(["Hooks", st.hooks * Game.BP_HOOK])
-		out.append(["Sacrifices", dead * Game.BP_KILL])
+		out.append(["Pallets broken", st.get("breaks", 0) * Game.BP_BREAK])
+		out.append(["Debts collected", dead * Game.BP_KILL])
 	return out
 
 
@@ -442,7 +617,7 @@ func _send_snapshot(delta: float) -> void:
 		acts.append(a.snap_state())
 	Net.send_snapshot([clock, phase, snappedf(time_left, 0.1), gens_done, int(gates_powered), snappedf(house_odds, 0.01), acts,
 			generators.map(func(g): return g.snap_state()), hooks.map(func(h): return h.snap_state()),
-			gates.map(func(g): return g.snap_state())])
+			gates.map(func(g): return g.snap_state()), objects.map(func(o): return o.snap_state())])
 
 
 func on_snapshot(p: Array) -> void:
@@ -464,6 +639,9 @@ func on_snapshot(p: Array) -> void:
 		hooks[i].apply_state(p[8][i])
 	for i in mini(p[9].size(), gates.size()):
 		gates[i].apply_state(p[9][i])
+	if p.size() > 10:
+		for i in mini(p[10].size(), objects.size()):
+			objects[i].apply_state(p[10][i])
 
 
 func on_client_input(peer: int, pkt: Array) -> void:
@@ -508,6 +686,9 @@ func on_event(kind: String, a: Array) -> void:
 			_burst_local(a[0], a[1])
 		"results":
 			_show_results(a[0])
+		"item":
+			if a[0] >= 0 and a[0] < actors.size() and actors[a[0]] is Survivor:
+				actors[a[0]].equip_item(Catalog.get_res("item", a[1]))
 
 
 # ---------------------------------------------------------------- feedback
@@ -610,7 +791,7 @@ func snap_to_nav(p: Vector3, fallback: Vector3) -> Vector3:
 func _ground(p: Vector3) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * 4.0, Game.L_WORLD)
 	q.exclude = []
-	for o in generators + hooks + gates:
+	for o in generators + hooks + gates + objects:
 		for b in o.find_children("*", "StaticBody3D", true, false):
 			q.exclude.append(b.get_rid())
 	var r := get_world_3d().direct_space_state.intersect_ray(q)

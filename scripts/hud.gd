@@ -278,7 +278,19 @@ func _update_local(delta: float) -> void:
 
 func _action_name(kind: String) -> String:
 	return {"repair": "Repairing", "heal": "Healing", "recover": "Helping up", "unhook": "Unhooking", "gate": "Opening the gate",
-			"selfheal": "Healing yourself", "pickup": "Picking up", "hook": "Hooking", "kick": "Damaging"}.get(kind, kind.capitalize())
+			"selfheal": "Healing yourself", "pickup": "Picking up", "hook": "Hooking", "kick": "Damaging",
+			"drop": "Dropping the pallet", "break": "Breaking the pallet", "hide": "Hiding", "leave": "Getting out",
+			"search": "Searching", "cleanse": "Cleansing", "jump": "Jumping in", "close": "Closing the hatch"}.get(kind, kind.capitalize())
+
+
+const PROMPTS := {"repair": "Repair", "heal": "Heal", "recover": "Help up", "unhook": "Unhook", "gate": "Open the gate",
+		"pickup": "Pick up", "hook": "Hook", "kick": "Damage generator", "drop": "Drop the pallet", "vault": "Vault",
+		"break": "Break the pallet", "hide": "Hide in the locker", "leave": "Get out", "search": "Search",
+		"cleanse": "Cleanse the totem", "jump": "Jump into the hatch", "close": "Close the hatch"}
+
+
+static func _prompt_for(kind: String) -> String:
+	return ("Press E — %s" if kind in ["vault", "drop"] else "Hold E — %s") % PROMPTS.get(kind, kind.capitalize())
 
 
 func _update_survivor(me: Survivor, delta: float) -> void:
@@ -309,8 +321,10 @@ func _update_survivor(me: Survivor, delta: float) -> void:
 			if me.action_kind == "":
 				var act := me.find_action()
 				if not act.is_empty():
-					_prompt.text = "Hold E — %s" % {"repair": "Repair", "heal": "Heal", "recover": "Help up", "unhook": "Unhook", "gate": "Open the gate"}[act.kind]
-			if me.is_injured():
+					_prompt.text = _prompt_for(act.kind)
+			if me.is_hidden():
+				_status.text = "HIDING IN A LOCKER"
+			elif me.is_injured():
 				_status.text = "INJURED"
 		Survivor.Status.DOWNED:
 			_status.text = "DOWNED — crawl. Bleeding out in %s" % Game.format_time(me.bleed_time)
@@ -357,7 +371,7 @@ func _update_killer(me: Killer) -> void:
 	elif me.action_kind == "":
 		var act := me.find_action()
 		if not act.is_empty():
-			_prompt.text = "Hold E — %s" % {"pickup": "Pick up", "hook": "Hook", "kick": "Damage generator"}[act.kind]
+			_prompt.text = _prompt_for(act.kind)
 		elif me.is_carrying():
 			_prompt.text = "Carry them to a hook (shown in red)"
 	_item.text = "%s — Power: %s" % [me.display_name, me.kdata.power_name]
@@ -449,11 +463,12 @@ func show_results(r: Dictionary) -> void:
 	v.add_child(HSeparator.new())
 	for s in r.survivors:
 		var who: String = s.name + (("  (%s)" % s.player) if s.player != "" else "")
-		v.add_child(_lbl("%s — %s" % [who, s.outcome], 22, C_GOOD if s.outcome == "ESCAPED" else C_DANGER))
+		var out: String = {"ESCAPED": "CASHED OUT", "SACRIFICED": "BUSTED"}.get(s.outcome, s.outcome)
+		v.add_child(_lbl("%s — %s" % [who, out], 22, C_GOOD if s.outcome == "ESCAPED" else C_DANGER))
 	v.add_child(HSeparator.new())
 	for l in r.bp_lines:
-		v.add_child(_lbl("%s   %+d" % [l[0], l[1]], 18, C_TEXT))
-	v.add_child(_lbl("Bloodpoints: %+d" % r.bp_total, 26, C_GOLD))
+		v.add_child(_lbl("%s   %s" % [l[0], CardUI.money_signed(int(l[1]))], 18, C_TEXT))
+	v.add_child(_lbl("Winnings: %s" % CardUI.money_signed(int(r.bp_total)), 26, C_GOLD))
 	if r.get("bet_line", "") != "":
 		v.add_child(_lbl(r.bet_line, 18, C_GOLD))
 	var b := Button.new()

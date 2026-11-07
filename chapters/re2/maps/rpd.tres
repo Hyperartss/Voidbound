@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="MapData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="MapData" format=3 uid="uid://cnp28x7pcrqui"]
 
-[ext_resource type="Script" path="res://scripts/data/map_data.gd" id="1"]
-[ext_resource type="PackedScene" path="res://chapters/re2/maps/rpd.tscn" id="2"]
+[ext_resource type="Script" uid="uid://debl6fvdtndbm" path="res://scripts/data/map_data.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://che0c23fnppda" path="res://chapters/re2/maps/rpd_preview.png" id="1_03k71"]
+[ext_resource type="PackedScene" uid="uid://chuvned0fntlm" path="res://chapters/re2/maps/rpd.tscn" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -9,3 +10,4 @@ id = "rpd"
 display_name = "Raccoon City Police Department"
 description = "W.I.P"
 scene = ExtResource("2")
+preview = ExtResource("1_03k71")

@@ -11,6 +11,9 @@ enum Category { MEDKIT, TOOLBOX, FLASHLIGHT, MAP, KEY, FLASHBANG }
 @export_multiline var description := ""
 @export var category: Category = Category.MEDKIT
 @export var icon: Texture2D
+## Your own picture of the whole chip (a PNG, ~512x512, transparent background;
+## start from res://templates/chip_blank.png). Replaces the drawn chip.
+@export var art: Texture2D
 ## Colour of the token rim when there's no icon art.
 @export var token_color := Color(0.8, 0.2, 0.2)
 @export_range(0, 4) var rarity := 0

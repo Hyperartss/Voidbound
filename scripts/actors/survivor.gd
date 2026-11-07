@@ -30,13 +30,20 @@ var hook = null                # Hook
 var item_charges := 0.0
 var using_item := false
 var escape_t := 0.0
+var locker = null              # the locker we're hiding in (host)
+var hidden := false            # hiding in a locker (replicated)
 var _grunt_t := 0.0
 var _timed_target: Node = null
 var _timed_elapsed := 0.0
 var _audio: AudioStreamPlayer3D
+var _belly_local := Vector3.INF  # front of the stomach at rest, rig space (cached)
+
+## Depth from the spine bone to the front of the stomach (metres).
+const BELLY_DEPTH := 0.13
 
 # per-match score, turned into bloodpoints at the end
-var score := {"repair": 0.0, "rescues": 0, "heals": 0, "gates": 0, "escaped": false}
+var score := {"repair": 0.0, "rescues": 0, "heals": 0, "gates": 0, "escaped": false,
+		"chests": 0, "totems": 0, "pallet_stuns": 0}
 
 
 func setup(d: SurvivorData, sk: SkinData, perk_list: Array, it: ItemData) -> void:
@@ -49,12 +56,20 @@ func setup(d: SurvivorData, sk: SkinData, perk_list: Array, it: ItemData) -> voi
 	if d.ability_script:
 		ability = d.ability_script.new()
 		ability.setup(self, d)
-	if it:
-		item_data = it
-		item_charges = it.max_charges
-		if it.effect_script:
-			item = it.effect_script.new()
-			item.setup(self, it)
+	equip_item(it)
+
+
+## Carry a chip (a chest can hand out a new one mid-match). null = none.
+func equip_item(it: ItemData) -> void:
+	item = null
+	item_data = it
+	item_charges = 0.0
+	if it == null:
+		return
+	item_charges = it.max_charges
+	if it.effect_script:
+		item = it.effect_script.new()
+		item.setup(self, it)
 
 
 func _ready() -> void:
@@ -81,11 +96,29 @@ func is_injured() -> bool:
 
 
 func free_moving() -> bool:
-	return status == Status.ALIVE or status == Status.DOWNED
+	return ((status == Status.ALIVE and not hidden) or status == Status.DOWNED) and not is_vaulting()
+
+
+func is_hidden() -> bool:
+	return hidden
+
+
+## The locker we're in (on clients: the one we're standing in), or null.
+func hidden_in():
+	if not hidden:
+		return null
+	if locker:
+		return locker
+	var mt := m()
+	if mt:
+		for o in mt.objects:
+			if o is Locker and Game.hdist(o.global_position, global_position) < 0.8:
+				return o
+	return null
 
 
 func can_move() -> bool:
-	return stun_time <= 0.0 and (status == Status.ALIVE or status == Status.DOWNED)
+	return stun_time <= 0.0 and (status == Status.ALIVE or status == Status.DOWNED) and not hidden
 
 
 func busy() -> bool:
@@ -167,6 +200,17 @@ func host_update(delta: float) -> void:
 
 func _update_alive(delta: float) -> void:
 	using_item = false
+	if hidden:
+		crouching = false
+		sprinting = false
+		if locker:
+			global_position = locker.inside_point()
+			rotation.y = locker.global_rotation.y + PI
+		_update_interaction(delta)
+		return
+	if is_vaulting():
+		_reset_action()
+		return
 	if stun_time > 0.0:
 		_reset_action()
 		return
@@ -198,10 +242,26 @@ func _update_alive(delta: float) -> void:
 ## Best hold-E action in reach: unhook > recover > heal > open gate > repair.
 func find_action() -> Dictionary:
 	var mt := m()
-	if mt == null or status != Status.ALIVE:
+	if mt == null or status != Status.ALIVE or is_vaulting():
 		return {}
 	var best := {}
 	var best_score := INF
+	if hidden:
+		var l = hidden_in()
+		if l:
+			var la: Dictionary = l.survivor_action(self)
+			if not la.is_empty():
+				return {"kind": la.kind, "target": l, "time": la.time}
+		return {}
+	# pallets, windows, lockers, chests, totems, the hatch
+	for o in mt.objects:
+		var oa: Dictionary = o.survivor_action(self)
+		if oa.is_empty():
+			continue
+		var osc: float = float(oa.get("prio", 3)) * 100.0 + Game.hdist(o.global_position, global_position) - (1000.0 if o == interact_hint else 0.0)
+		if osc < best_score:
+			best_score = osc
+			best = {"kind": oa.kind, "target": o, "time": oa.time}
 	for s in mt.survivors:
 		if s == self:
 			continue
@@ -255,11 +315,14 @@ func heal_rate() -> float:
 
 
 func _update_interaction(delta: float) -> void:
+	if _done_target and (not is_instance_valid(_done_target) or Game.hdist(_done_target.global_position, global_position) > 2.5):
+		_done_target = null
 	if not want_interact or using_item:
+		_done_target = null
 		_reset_action()
 		return
 	var act := find_action()
-	if act.is_empty():
+	if act.is_empty() or act.target == _done_target:
 		_reset_action()
 		return
 	var target: Node = act.target
@@ -308,6 +371,54 @@ func _update_interaction(delta: float) -> void:
 			var gained: float = target.work(delta * mult)
 			score.repair += gained / 100.0
 			action_progress = target.progress / 100.0
+		_:
+			if target is MapObject:
+				_object_action(target, act, delta)
+
+
+## Pallets, windows, lockers, chests, totems and the hatch.
+func _object_action(target: MapObject, act: Dictionary, delta: float) -> void:
+	if act.kind == "vault":
+		var fast := sprinting
+		start_vault(target.vault_target(global_position, 0.95), Game.VAULT_FAST if fast else Game.VAULT_SLOW)
+		if fast:
+			m().play_sound(self, "vault", 0.0)
+			perk_event("fast_vault", {"object": target})
+		_done_target = target
+		_reset_action()
+		return
+	if _timed_target != target:
+		_timed_target = target
+		_timed_elapsed = 0.0
+	_timed_elapsed += delta
+	action_progress = _timed_elapsed / maxf(0.01, float(act.get("time", 1.0)))
+	if action_progress >= 1.0:
+		var kind := action_kind
+		_reset_action()
+		_done_target = target
+		target.finish(self, kind)
+
+
+func enter_locker(l) -> void:
+	locker = l
+	l.occupant = self
+	hidden = true
+	sprinting = false
+	crouching = false
+	_set_collision(false)
+	teleport(l.inside_point())
+	perk_event("hid")
+
+
+func leave_locker() -> void:
+	var l = locker
+	locker = null
+	hidden = false
+	if l:
+		l.occupant = null
+		l.occupied = false
+		_set_collision(true)
+		teleport(l.exit_point())
 
 
 # ---------------------------------------------------------------- state changes (host)
@@ -416,6 +527,10 @@ func die(reason: String) -> void:
 	if hook:
 		hook.occupant = null
 		hook = null
+	if locker:
+		locker.occupant = null
+		locker = null
+		hidden = false
 	if carrier:
 		carrier.carried = null
 		carrier = null
@@ -439,6 +554,17 @@ func escape() -> void:
 	m().on_survivor_out(self, true)
 
 
+## The point that rests on the killer's shoulder: the front of the stomach.
+func _rest_belly() -> Vector3:
+	if _belly_local == Vector3.INF and rig:
+		var w := rig.rest_local("spine")
+		if w == Vector3.INF:
+			w = rig.rest_local("hips")
+		if w != Vector3.INF:
+			_belly_local = Vector3(w.x, w.y, w.z - BELLY_DEPTH)
+	return _belly_local if _belly_local != Vector3.INF else Vector3(0, 1.05, -BELLY_DEPTH)
+
+
 func _set_collision(on: bool) -> void:
 	collision_layer = Game.L_SURVIVOR if on else 0
 	collision_mask = Game.L_WORLD if on else 0
@@ -446,7 +572,8 @@ func _set_collision(on: bool) -> void:
 
 # ---------------------------------------------------------------- replication
 func snap_state() -> Array:
-	return [global_position, rotation.y, status, health, int(crouching) | (int(sprinting) << 1) | (int(using_item) << 2) | (int(stun_time > 0.0) << 3),
+	return [global_position, rotation.y, status, health, int(crouching) | (int(sprinting) << 1) | (int(using_item) << 2) | (int(stun_time > 0.0) << 3)
+			| (int(vault_dur > 0.0) << 4) | (int(hidden) << 5),
 			action_kind, snappedf(action_progress, 0.01), snappedf(ext_mult, 0.01), teleport_seq,
 			hook_stage, snappedf(hook_timer if hook_stage == 1 else sacrifice, 0.1), snappedf(wiggle, 0.01),
 			snappedf(bleed_time, 0.1), snappedf(item_charges, 0.1), hook_count, snappedf(heal_progress, 0.01), snappedf(recover_progress, 0.01)]
@@ -463,6 +590,11 @@ func apply_state(a: Array, time: float) -> void:
 		sprinting = f & 2 != 0
 	using_item = f & 4 != 0
 	stun_time = 0.1 if f & 8 != 0 else 0.0
+	_vault_flag = f & 16 != 0
+	var was_hidden := hidden
+	hidden = f & 32 != 0
+	if was_hidden != hidden:
+		_set_collision(not hidden)
 	action_kind = a[5]
 	action_progress = a[6]
 	ext_mult = a[7]
@@ -493,26 +625,33 @@ func local_update(_delta: float) -> void:
 func update_visuals(_delta: float) -> void:
 	if rig == null:
 		return
-	visible = not is_out()
+	visible = not is_out() and not hidden
 	if status == Status.CARRIED and not is_host() and m().killer:
 		global_position = m().killer.carry_point()
 		rotation.y = m().killer.rotation.y
 	rig.speed = move_speed_seen
-	var r := Vector3.ZERO
+	var q := Quaternion.IDENTITY
 	var p := Vector3.ZERO
 	match status:
 		Status.DOWNED:
 			rig.pose = "downed"
-			r = Vector3(-PI * 0.5, 0, 0)
+			q = Quaternion.from_euler(Vector3(-PI * 0.5, 0, 0))
 			p = Vector3(0, 0.25, 0.9)
 		Status.CARRIED:
 			rig.pose = "carried"
-			r = Vector3(-PI * 0.5, PI * 0.5, 0)
-			p = Vector3(0, 0.2, 0)
+			# Belly-down over the killer's left shoulder (the actor sits at
+			# Killer.carry_point): hips on the shoulder, head and arms down the
+			# back, legs hanging in front where the killer's left arm holds them.
+			var k: Killer = carrier if carrier else m().killer
+			var tilt := deg_to_rad(k.kdata.carry_tilt) if k else 0.0
+			q = Quaternion(Vector3.RIGHT, tilt) * Quaternion.from_euler(Vector3(-PI * 0.5, PI, 0))
+			p = -(q * _rest_belly())
 		Status.HOOKED:
 			rig.pose = "hooked"
 		_:
-			if action_kind in ["repair", "gate"]:
+			if is_vaulting():
+				rig.pose = "move"
+			elif action_kind in ["repair", "gate", "search", "cleanse"]:
 				rig.pose = "work"
 			elif action_kind != "" or using_item:
 				rig.pose = "crouch" if action_kind in ["recover", "heal"] else "idle"
@@ -524,8 +663,11 @@ func update_visuals(_delta: float) -> void:
 				rig.pose = "move"
 			else:
 				rig.pose = "idle"
-	rig.rotation = rig.rotation.lerp(r, 0.25)
+	rig.quaternion = rig.quaternion.slerp(q, 0.25)
 	rig.position = rig.position.lerp(p, 0.25)
+	if aura:
+		aura.quaternion = rig.quaternion
+		aura.position = rig.position + rig.quaternion * (Vector3.UP * body_height * 0.5)
 	if rig.skel == null:
 		var c: Color = sdata.body_color
 		if status == Status.DOWNED or is_injured():

@@ -11,7 +11,7 @@ func _init():
 	quit()
 func _walk(d: String) -> Array:
 	var out := []
-	if d.begins_with("res://.godot") or d.begins_with("res://refrence") or d.begins_with("res://assets"):
+	if d.begins_with("res://.godot") or d.begins_with("res://refrence") or d.begins_with("res://assets") or d.begins_with("res://addons"):
 		return out
 	for f in DirAccess.get_files_at(d):
 		if f.ends_with(".gd"):
