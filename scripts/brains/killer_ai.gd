@@ -151,6 +151,9 @@ func _patrol_tick(delta: float) -> void:
 			return
 		return
 	_kick_gen = null
+	if me.stuck_strikes >= 3:
+		me.stuck_strikes = 0
+		_patrol_t = 0.0
 	if _patrol == Vector3.INF or _patrol_t <= 0.0 or Game.hdist(me.global_position, _patrol) < 2.0:
 		_patrol_t = 12.0
 		_patrol = _choose_patrol()

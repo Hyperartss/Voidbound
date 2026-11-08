@@ -14,6 +14,7 @@ extends HSplitContainer
 const WsUI := preload("res://addons/voidbound_workshop/ws_ui.gd")
 const Lib := preload("res://addons/voidbound_workshop/lib.gd")
 const PropLib := preload("res://addons/voidbound_workshop/prop_library.gd")
+const LevelGizmo := preload("res://addons/voidbound_workshop/level_gizmo.gd")
 
 const SPOT_TYPES := ["survivor", "killer", "generator", "hook", "gate", "pallet", "window", "locker", "chest", "totem", "hatch"]
 const SPOT_INFO := {
@@ -37,13 +38,13 @@ const MODES := [
 ]
 const MODE_TOOLS := {
 	"decorate": [
-		["select", "Select / move", "V", "Click a block or prop to select it, drag it to move it. R / Shift+R turns it, Del deletes, Ctrl+D copies."],
+		["select", "Select / move", "V", "Click a block or prop to select it. Drag it to slide it over the floor, or use the gizmo: W move, E turn, R resize (hold Ctrl for no snapping). Del deletes, Ctrl+D copies."],
 		["block", "Block (box / ramp / pillar)", "1", "Click to place a solid block. Players and bots walk on it. Change its size in the panel on the right."],
-		["prop", "Place a prop", "2", "Pick a prop in the library list below, then click to place it. Pick several and each click places one of them."],
+		["prop", "Place a prop", "2", "Pick a prop in the library list below: a see-through copy follows the mouse. R / Shift+R turns it, click to place it. Pick several and you get one of them at random each time."],
 		["scatter", "Scatter props (brush)", "3", "Hold and drag to scatter the props picked below over the floor (rocks, grass, junk). Shift + drag removes library props under the brush."],
 	],
 	"gameplay": [
-		["select", "Select / move", "V", "Click a spot to select it, drag it to move it. R / Shift+R turns it, Del deletes, Ctrl+D copies."],
+		["select", "Select / move", "V", "Click a spot to select it. Drag it to slide it over the floor, or use the gizmo: W move, E turn (hold Ctrl for no snapping). Del deletes, Ctrl+D copies."],
 		["survivor", "Survivor spawn", "1", ""],
 		["killer", "Killer spawn", "2", ""],
 		["hook", "Hook", "3", ""],
@@ -118,6 +119,30 @@ var _scatter_row: Control
 var scatter_density := 0.4      # props per square metre-ish per dab
 var _scatter_nodes: Array = []  # placed / removed in this brush stroke
 var _scatter_erase := false
+# the transform gizmo
+var _gizmo: LevelGizmo
+var _gz_btns := {}
+var _gz_drag := ""              # handle being dragged ("" = none)
+var _gz_node: Node3D
+var _gz_xf0 := Transform3D()
+var _gz_size0 := Vector3.ONE
+var _gz_axis := Vector3.ZERO
+var _gz_t0 := 0.0
+var _gz_v0 := Vector3.ZERO
+var _gz_mouse0 := Vector2.ZERO
+# picking
+var _hover_box: MeshInstance3D
+var _hover_t := 0.0
+var _press_pos := Vector2.ZERO
+var _last_click := Vector2(-999, -999)
+const DRAG_START_PX := 6.0      # the mouse must move this far before a click becomes a drag
+# the see-through copy of the next prop that follows the mouse (Place a prop)
+var _ghost: Node3D
+var _ghost_pd: PropData
+var _ghost_yaw := 0.0
+var _ghost_jit := 1.0
+var _ghost_at := Vector3.INF
+var _ghost_n := Vector3.UP
 var _undo: Array = []           # Callables that undo one step each
 
 # picking: [MeshInstance3D, TriangleMesh or PackedVector3Array faces]
@@ -269,7 +294,7 @@ func _build_left() -> void:
 	_gen_opt.item_selected.connect(_on_gen_mode)
 	gp.add_child(_gen_opt)
 	gp.add_child(WsUI.button("Preview a random roll", _preview_gens, 0, "Show where 7 generators could land this match (each match rolls again)"))
-	gp.add_child(WsUI.label("Random: each match spreads 7 generators over the walkable area, away from spawns and each other.", 11, WsUI.C_DIM))
+	gp.add_child(WsUI.label("Spots: each match picks 7 of your generator spots at random (place more than 7 for variety). Random: spread over the walkable area.", 11, WsUI.C_DIM))
 	gp.add_child(WsUI.check("Snap to 0.5 m grid", snap, func(on): snap = on))
 	# NAV MESH
 	var nv := WsUI.vbox(4)
@@ -346,6 +371,14 @@ func _build_view(parent: Control) -> void:
 	_sel_box.material_override = _flat(WsUI.C_GOLD, true)
 	_sel_box.visible = false
 	_overlay.add_child(_sel_box)
+	_hover_box = MeshInstance3D.new()
+	_hover_box.mesh = _wire_box()
+	_hover_box.material_override = _flat(Color(1, 1, 1, 0.45), true)
+	_hover_box.visible = false
+	_overlay.add_child(_hover_box)
+	_gizmo = LevelGizmo.new()
+	_gizmo.cam = cam
+	_overlay.add_child(_gizmo)
 	_hint = WsUI.label("Pick a map at the top left (or make one).   Fly: hold right mouse + WASD / QE · pan: middle mouse · zoom: wheel", 12, WsUI.C_TEXT)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_hint.position = Vector2(8, 6)
@@ -353,6 +386,24 @@ func _build_view(parent: Control) -> void:
 	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	_hint.add_theme_constant_override("outline_size", 4)
 	holder.add_child(_hint)
+	# gizmo mode buttons, top right of the view
+	var gb := HBoxContainer.new()
+	gb.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	gb.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	gb.position = Vector2(-8, 4)
+	gb.add_theme_constant_override("separation", int(WsUI.s(2)))
+	var gg := ButtonGroup.new()
+	for m in [["move", "Move  W"], ["rotate", "Turn  E"], ["scale", "Resize  R"]]:
+		var b := Button.new()
+		b.text = m[1]
+		b.toggle_mode = true
+		b.button_group = gg
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_pressed = m[0] == "move"
+		b.pressed.connect(_set_gizmo_mode.bind(m[0]))
+		gb.add_child(b)
+		_gz_btns[m[0]] = b
+	holder.add_child(gb)
 	_apply_cam(Vector3(0, 12, 18))
 
 
@@ -407,6 +458,9 @@ func _set_tool(t: String) -> void:
 	if SPOT_INFO.has(t):
 		help = "Click on the map to place one. " + SPOT_INFO[t][2]
 	_tool_help.text = help
+	if t != "prop" and _ghost:
+		_ghost.queue_free()
+		_ghost = null
 	_prop_row.visible = t in ["prop", "scatter"]
 	_scatter_row.visible = t == "scatter"
 	if t in ["prop", "scatter"]:
@@ -434,7 +488,9 @@ func _refresh_nav_vis() -> void:
 
 # ---------------------------------------------------------------- generators
 func _gen_mode() -> String:
-	return str(root.get_meta("vb_gens", "random")) if root else "random"
+	if root == null:
+		return "random"
+	return str(root.get_meta("vb_gens", "spots" if not _spots("generator").is_empty() else "random"))
 
 
 func _on_gen_mode(i: int) -> void:
@@ -474,6 +530,23 @@ func _clear_gen_ghosts() -> void:
 func _preview_gens() -> void:
 	_clear_gen_ghosts()
 	if root == null:
+		return
+	var mine := _spots("generator")
+	if _gen_mode() != "random" and not mine.is_empty():
+		mine.shuffle()
+		var mat2 := _flat(Color(1.0, 0.85, 0.3, 0.55))
+		for mk in mine.slice(0, 7):
+			var gi := MeshInstance3D.new()
+			var gb := BoxMesh.new()
+			gb.size = Vector3(1.3, 1.1, 0.8)
+			gi.mesh = gb
+			gi.material_override = mat2
+			_overlay.add_child(gi)
+			gi.global_position = (mk as Node3D).global_position + Vector3.UP * 0.55
+			gi.rotation.y = (mk as Node3D).global_rotation.y
+			_gen_ghosts.append(gi)
+		status("One possible roll: %d of your %d generator spots (yellow). Every match picks again." % [mini(7, mine.size()), mine.size()]
+				+ ("" if mine.size() >= 7 or _gen_mode() == "spots" and mine.size() >= 5 else " The rest go somewhere random."))
 		return
 	if _cells.is_empty():
 		status("Bake the walkable area first (NAV MESH mode): random generators go on it.", true)
@@ -778,6 +851,41 @@ func _look_at_selected() -> void:
 	_apply_cam(p + cam.global_basis.z * 7.0)
 
 
+func _set_gizmo_mode(m: String) -> void:
+	if _gizmo == null:
+		return
+	_gizmo.set_mode(m)
+	if _gz_btns.has(m):
+		(_gz_btns[m] as Button).set_pressed_no_signal(true)
+	status({"move": "Gizmo: move (drag an arrow, or the square to slide over the floor).", "rotate": "Gizmo: turn (drag a ring; snaps to 15° unless you hold Ctrl).",
+			"scale": "Gizmo: resize (drag a cube; the middle one resizes evenly)."}[m])
+
+
+func _show_hover(n: Node3D) -> void:
+	if _hover_box == null:
+		return
+	if n == null or n == selected or not is_instance_valid(n) or not n.is_inside_tree():
+		_hover_box.visible = false
+		return
+	var box := _local_box(n)
+	_hover_box.visible = true
+	_hover_box.global_transform = n.global_transform * Transform3D(Basis.from_scale(box.size * 1.02 + Vector3.ONE * 0.04), box.get_center())
+
+
+## Keep the gizmo on the selection (and the right handles for what it is).
+func _update_gizmo() -> void:
+	if _gizmo == null:
+		return
+	var t: Node3D = selected if (tool == "select" and selected and is_instance_valid(selected) and selected.is_inside_tree()) else null
+	var spot := t != null and _is_spot(t)
+	if t != _gizmo.target or spot != _gizmo.yaw_only:
+		_gizmo.target = t
+		_gizmo.yaw_only = spot
+		_gizmo.allow_scale = not spot
+		_gizmo.set_mode(_gizmo.mode)
+	_gizmo.refresh()
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
@@ -806,6 +914,7 @@ func _process(delta: float) -> void:
 			(_spot_vis[m] as Node3D).global_transform = (m as Node3D).global_transform
 	if selected and is_instance_valid(selected):
 		_update_sel_box()
+	_update_gizmo()
 
 
 # ---------------------------------------------------------------- input
@@ -858,6 +967,34 @@ func _mouse_motion(mm: InputEventMouseMotion) -> void:
 		return
 	if root == null:
 		return
+	if _gz_drag != "":
+		_gizmo_drag(mm.position)
+		return
+	if tool == "select" and _gizmo and _gizmo.visible:
+		_gizmo.set_hover(_gizmo.hit(mm.position))
+	if tool == "select" and not _dragging and mode != "nav":
+		_hover_t -= 0.016
+		if _hover_t <= 0.0:
+			_hover_t = 0.05
+			var hv: Node3D = null
+			if _gizmo == null or _gizmo.hover == "":
+				hv = _pick_at(mm.position)
+			_show_hover(hv)
+	else:
+		_show_hover(null)
+	if tool == "prop":
+		var hg := _ray(mm.position)
+		if hg.is_empty():
+			_ghost_at = Vector3.INF
+			if _ghost:
+				_ghost.visible = false
+		else:
+			_ghost_at = hg.position
+			_ghost_n = hg.normal
+			if _ghost == null:
+				_roll_ghost()
+			_pose_ghost()
+		return
 	if tool.begins_with("nav_") or tool == "scatter":
 		var h := _ray(mm.position)
 		_brush_vis.visible = not h.is_empty()
@@ -870,6 +1007,8 @@ func _mouse_motion(mm: InputEventMouseMotion) -> void:
 					_paint(h.position)
 		return
 	if _dragging and selected:
+		if mm.position.distance_to(_press_pos) < DRAG_START_PX and selected.global_transform.is_equal_approx(_drag_start):
+			return      # a click, not a drag (yet)
 		var h := _ray(mm.position, selected)
 		if not h.is_empty():
 			var p: Vector3 = h.position
@@ -889,16 +1028,22 @@ func _left_down(pos: Vector2) -> void:
 		return
 	match tool:
 		"select":
-			var hit_node: Node3D = null
-			if mode == "gameplay":
-				hit_node = _pick_spot(pos)
-			elif mode == "decorate":
-				var h := _ray(pos)
-				if not h.is_empty():
-					hit_node = _owner_of(h.collider)
+			if selected and _gizmo and _gizmo.visible:
+				var gid := _gizmo.hit(pos)
+				if gid != "":
+					_gizmo_begin(gid, pos)
+					return
+			var again := pos.distance_to(_last_click) < 5.0
+			_last_click = pos
+			var hit_node := _pick_at(pos, again)
+			if hit_node and not _selectable(hit_node):
+				# it's the other mode's thing: go there
+				_set_mode("gameplay" if _is_spot(hit_node) else "decorate")
 			_select(hit_node)
+			_show_hover(null)
 			if hit_node:
 				_dragging = true
+				_press_pos = pos
 				_drag_start = hit_node.global_transform
 		"block":
 			var h := _ray(pos)
@@ -911,7 +1056,7 @@ func _left_down(pos: Vector2) -> void:
 				return
 			var h := _ray(pos)
 			if not h.is_empty():
-				_select(_add_prop(h.position, pd))
+				_add_prop(h.position, pd, h.normal)
 		"scatter":
 			if _picked_props().is_empty():
 				status("Pick one or more props in the library list first (left panel).", true)
@@ -936,6 +1081,9 @@ func _left_down(pos: Vector2) -> void:
 
 
 func _left_up() -> void:
+	if _gz_drag != "":
+		_gizmo_end()
+		return
 	if _dragging and selected:
 		var n := selected
 		var old := _drag_start
@@ -986,9 +1134,14 @@ func _key(k: InputEventKey) -> bool:
 		KEY_N:
 			_set_mode("nav")
 			_set_tool("nav_add")
+		KEY_W:
+			if mode != "nav":
+				_set_gizmo_mode("move")
 		KEY_E:
-			_set_mode("nav")
-			_set_tool("nav_erase")
+			if mode == "nav":
+				_set_tool("nav_erase")
+			else:
+				_set_gizmo_mode("rotate")
 		KEY_BRACKETLEFT:
 			brush = maxf(0.3, brush * 0.8)
 			_update_brush_mesh()
@@ -1004,7 +1157,13 @@ func _key(k: InputEventKey) -> bool:
 		KEY_DELETE, KEY_BACKSPACE:
 			_delete_selected()
 		KEY_R:
-			_turn_selected(-15.0 if k.shift_pressed else 15.0)
+			if tool == "prop" and _ghost:
+				_ghost_yaw += deg_to_rad(-15.0 if k.shift_pressed else 15.0)
+				_pose_ghost()
+			elif k.shift_pressed:
+				_turn_selected(15.0)
+			elif mode != "nav":
+				_set_gizmo_mode("scale")
 		KEY_PAGEUP, KEY_PAGEDOWN:
 			if selected:
 				var old := selected.global_transform
@@ -1016,6 +1175,139 @@ func _key(k: InputEventKey) -> bool:
 		_:
 			return false
 	return true
+
+
+# ---------------------------------------------------------------- gizmo dragging
+## Where along the line o + axis * t the mouse ray passes closest.
+static func _line_param(ro: Vector3, rd: Vector3, o: Vector3, axis: Vector3) -> float:
+	var b := axis.dot(rd)
+	var denom := 1.0 - b * b
+	if absf(denom) < 0.0001:
+		return 0.0
+	var w := o - ro
+	return (b * rd.dot(w) - axis.dot(w)) / denom
+
+
+static func _plane_hit(ro: Vector3, rd: Vector3, p0: Vector3, nrm: Vector3) -> Vector3:
+	var d := nrm.dot(rd)
+	if absf(d) < 0.00001:
+		return Vector3.INF
+	var t := nrm.dot(p0 - ro) / d
+	return ro + rd * t if t > 0.0 else Vector3.INF
+
+
+func _gizmo_begin(id: String, pos: Vector2) -> void:
+	_gz_drag = id
+	_gz_node = selected
+	_gz_xf0 = selected.global_transform
+	_gz_size0 = _block_size(selected) if _is_block(selected) else Vector3.ONE
+	_gz_mouse0 = pos
+	var ro := cam.project_ray_origin(pos)
+	var rd := cam.project_ray_normal(pos)
+	var o := _gz_xf0.origin
+	var axes: Array = _gizmo.axes()
+	var i := ["x", "y", "z"].find(id.substr(1, 1))
+	match id[0]:
+		"m":
+			_gz_axis = axes[i]
+			_gz_t0 = _line_param(ro, rd, o, _gz_axis)
+		"p":
+			_gz_v0 = _plane_hit(ro, rd, o, Vector3.UP)
+			if _gz_v0 == Vector3.INF:
+				_gz_drag = ""
+		"r":
+			_gz_axis = LevelGizmo.AX[i]
+			var h := _plane_hit(ro, rd, o, _gz_axis)
+			if h == Vector3.INF:
+				_gz_drag = ""
+			else:
+				_gz_v0 = h - o
+		"s":
+			if id != "su":
+				_gz_axis = (axes[i] as Vector3).normalized()
+				_gz_t0 = _line_param(ro, rd, o, _gz_axis)
+
+
+func _gizmo_drag(pos: Vector2) -> void:
+	var n := _gz_node
+	if n == null or not is_instance_valid(n):
+		_gz_drag = ""
+		return
+	var ro := cam.project_ray_origin(pos)
+	var rd := cam.project_ray_normal(pos)
+	var o := _gz_xf0.origin
+	var snapping := snap != Input.is_key_pressed(KEY_CTRL)
+	var id := _gz_drag
+	match id[0]:
+		"m":
+			var d := _line_param(ro, rd, o, _gz_axis) - _gz_t0
+			if snapping:
+				d = snappedf(d, 0.5 if _gz_axis.y == 0.0 else 0.25)
+			n.global_position = o + _gz_axis * d
+		"p":
+			var h := _plane_hit(ro, rd, o, Vector3.UP)
+			if h != Vector3.INF:
+				var p := o + Vector3(h.x - _gz_v0.x, 0.0, h.z - _gz_v0.z)
+				if snapping:
+					p = Vector3(snappedf(p.x, 0.5), p.y, snappedf(p.z, 0.5))
+				n.global_position = p
+		"r":
+			var h2 := _plane_hit(ro, rd, o, _gz_axis)
+			if h2 != Vector3.INF:
+				var v := h2 - o
+				var ang := atan2(_gz_axis.dot(_gz_v0.cross(v)), _gz_v0.dot(v))
+				if snapping:
+					ang = snappedf(ang, deg_to_rad(15.0))
+				n.global_transform = Transform3D(Basis(_gz_axis, ang) * _gz_xf0.basis, o)
+				status("Turned %d°" % roundi(rad_to_deg(ang)))
+		"s":
+			var f := 1.0
+			if id == "su":
+				f = 1.0 + (_gz_mouse0.y - pos.y) * 0.01
+			elif absf(_gz_t0) > 0.001:
+				f = _line_param(ro, rd, o, _gz_axis) / _gz_t0
+			f = clampf(f, 0.05, 50.0)
+			if snapping:
+				f = maxf(0.1, snappedf(f, 0.1))
+			var i := ["x", "y", "z"].find(id.substr(1, 1))
+			if _is_block(n):
+				var sz := _gz_size0 * f if id == "su" else _gz_size0
+				if id != "su":
+					sz[i] = _gz_size0[i] * f
+				n.set_meta("vb_size", sz)
+				_shape_block(n)
+				# keep it standing on the floor
+				n.global_position = o + _gz_xf0.basis.y.normalized() * (sz.y - _gz_size0.y) * 0.5
+			else:
+				var sv := Vector3.ONE * f
+				if id != "su":
+					sv = Vector3.ONE
+					sv[i] = f
+				n.global_transform = Transform3D(_gz_xf0.basis * Basis.from_scale(sv), o)
+			status("Size ×%.2f" % f)
+	_dirty = true
+	_update_sel_box()
+
+
+func _gizmo_end() -> void:
+	var n := _gz_node
+	_gz_drag = ""
+	if n == null or not is_instance_valid(n):
+		return
+	var xf0 := _gz_xf0
+	if _is_block(n):
+		var size0 := _gz_size0
+		var size1 := _block_size(n)
+		if size1 != size0 or not n.global_transform.is_equal_approx(xf0):
+			_undo.append(func():
+				if is_instance_valid(n):
+					n.set_meta("vb_size", size0)
+					_shape_block(n)
+					n.global_transform = xf0)
+	elif not n.global_transform.is_equal_approx(xf0):
+		_undo.append(_restore_xf.bind(n, xf0))
+	_changed(n)
+	_show_inspector()
 
 
 # ---------------------------------------------------------------- picking
@@ -1367,7 +1659,7 @@ func _fill_library() -> void:
 	_lib_cat.clear()
 	_lib_cat.add_item("Every category")
 	_lib_cat.set_item_metadata(0, "")
-	for c in PropLib.categories():
+	for c in [PropLib.FAVORITES, PropLib.RECENT] + Array(PropLib.categories()):
 		_lib_cat.add_item(c)
 		_lib_cat.set_item_metadata(_lib_cat.item_count - 1, c)
 		if c == cur_cat:
@@ -1375,9 +1667,9 @@ func _fill_library() -> void:
 	WsUI.gallery_reset(_lib_list)
 	for p in PropLib.all():
 		var r: PropData = p.res
-		if (cur_cat != "" and r.category != cur_cat) or not PropLib.matches(r, _lib_search.text):
+		if not PropLib.in_category(r, p.path, cur_cat) or not PropLib.matches(r, _lib_search.text):
 			continue
-		var i := WsUI.gallery_add(_lib_list, r.display_name, r.scene.resource_path if r.scene else "", p.path, "%s (%s)" % [r.display_name, r.category])
+		var i := WsUI.gallery_add(_lib_list, ("★ " if r.favorite else "") + r.display_name, PropLib.picture_of(r), p.path, "%s (%s)" % [r.display_name, r.category])
 		if keep.has(p.path):
 			_lib_list.select(i, false)
 	_on_lib_pick()
@@ -1406,6 +1698,7 @@ func _random_pick() -> PropData:
 
 
 func _on_lib_pick() -> void:
+	_roll_ghost()
 	var l := _picked_props()
 	if _prop_label:
 		_prop_label.text = "Nothing picked" if l.is_empty() else (l[0].display_name if l.size() == 1 else "%d props picked (one at random each time)" % l.size())
@@ -1456,30 +1749,82 @@ func _props_parent() -> Node3D:
 	return props as Node3D
 
 
-## A copy of `pd` standing at `p` (random turn / size if the prop says so). No undo step.
-func _place_prop(pd: PropData, p: Vector3) -> Node3D:
-	var jit := 1.0 + randf_range(-pd.scale_jitter, pd.scale_jitter)
+## A copy of `pd` standing at `p` on a floor facing `normal`. yaw / jit NAN: roll
+## them (random turn / size if the prop says so). No undo step.
+func _place_prop(pd: PropData, p: Vector3, normal := Vector3.UP, yaw := NAN, jit := NAN) -> Node3D:
+	if is_nan(jit):
+		jit = 1.0 + randf_range(-pd.scale_jitter, pd.scale_jitter)
+	if is_nan(yaw):
+		yaw = randf() * TAU if pd.random_yaw else 0.0
 	var inst := PropLib.instance(pd, jit)
 	if inst == null:
 		return null
 	_props_parent().add_child(inst, true)
 	_set_owner_deep(inst)
 	inst.owner = root
-	inst.global_position = p - Vector3.UP * pd.sink
-	if pd.random_yaw:
-		inst.rotation.y = randf() * TAU
+	inst.global_transform = Transform3D(_prop_basis(pd, normal, yaw, pd.scale * jit), p - Vector3.UP * pd.sink)
+	PropLib.note_used(pd.resource_path)
 	return inst
 
 
-func _add_prop(p: Vector3, pd: PropData) -> Node3D:
+func _prop_basis(pd: PropData, normal: Vector3, yaw: float, sc: float) -> Basis:
+	var b := Basis(Vector3.UP, yaw)
+	if pd.align_to_floor and normal.y > 0.3:
+		b = Basis(Quaternion(Vector3.UP, normal.normalized())) * b
+	return b.scaled(Vector3.ONE * sc)
+
+
+## A new see-through copy of the next prop to place.
+func _roll_ghost() -> void:
+	if _ghost:
+		_ghost.queue_free()
+		_ghost = null
+	_ghost_pd = null
+	if tool != "prop" or root == null:
+		return
+	var pd := _random_pick()
+	if pd == null:
+		return
+	var g := PropLib.instance(pd)
+	if g == null:
+		return
+	for gi in g.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).transparency = 0.5
+		(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_overlay.add_child(g)
+	_ghost = g
+	_ghost_pd = pd
+	_ghost_yaw = randf() * TAU if pd.random_yaw else 0.0
+	_ghost_jit = 1.0 + randf_range(-pd.scale_jitter, pd.scale_jitter)
+	_ghost.visible = _ghost_at != Vector3.INF
+	_pose_ghost()
+
+
+func _pose_ghost() -> void:
+	if _ghost == null or _ghost_pd == null or _ghost_at == Vector3.INF:
+		return
+	var p := _ghost_at
 	if snap:
 		p = Vector3(snappedf(p.x, 0.5), p.y, snappedf(p.z, 0.5))
-	var inst := _place_prop(pd, p)
+	_ghost.global_transform = Transform3D(_prop_basis(_ghost_pd, _ghost_n, _ghost_yaw, _ghost_pd.scale * _ghost_jit), p - Vector3.UP * _ghost_pd.sink)
+	_ghost.visible = true
+
+
+func _add_prop(p: Vector3, pd: PropData, normal := Vector3.UP) -> Node3D:
+	if snap:
+		p = Vector3(snappedf(p.x, 0.5), p.y, snappedf(p.z, 0.5))
+	var inst: Node3D
+	if _ghost and _ghost_pd:
+		inst = _place_prop(_ghost_pd, p, normal, _ghost_yaw, _ghost_jit)
+		pd = _ghost_pd
+	else:
+		inst = _place_prop(pd, p, normal)
 	if inst == null:
 		status("%s couldn't be placed (its model is missing?)." % pd.display_name, true)
 		return null
 	_nav_stale = true
 	_after_add(inst)
+	_roll_ghost()
 	return inst
 
 
@@ -1516,7 +1861,7 @@ func _scatter(p: Vector3) -> void:
 				break
 		if not ok:
 			continue
-		var inst := _place_prop(props.pick_random(), at)
+		var inst := _place_prop(props.pick_random(), at, h.normal)
 		if inst:
 			placed.append(at)
 			_scatter_nodes.append(inst)
@@ -1662,9 +2007,16 @@ func _update_sel_box() -> void:
 	if selected == null or not is_instance_valid(selected) or not selected.is_inside_tree():
 		_sel_box.visible = false
 		return
+	var box := _local_box(selected)
+	_sel_box.visible = true
+	_sel_box.global_transform = selected.global_transform * Transform3D(Basis.from_scale(box.size * 1.04 + Vector3.ONE * 0.05), box.get_center())
+
+
+## The box around a thing, in its own space (spots: the shape they stand for).
+func _local_box(n: Node3D) -> AABB:
 	var box := AABB(Vector3(-0.6, 0, -0.6), Vector3(1.2, 2.0, 1.2))
-	if _is_spot(selected):
-		match _spot_type(selected):
+	if _is_spot(n):
+		match _spot_type(n):
 			"gate":
 				box = AABB(Vector3(-2.4, 0, -0.5), Vector3(4.8, 4.5, 1.0))
 			"killer":
@@ -1683,12 +2035,80 @@ func _update_sel_box() -> void:
 				box = AABB(Vector3(-0.35, 0, -0.35), Vector3(0.7, 1.0, 0.7))
 			"hatch":
 				box = AABB(Vector3(-0.65, 0, -0.65), Vector3(1.3, 0.2, 1.3))
+			"survivor":
+				box = AABB(Vector3(-0.45, 0, -0.45), Vector3(0.9, 2.0, 0.9))
+			"generator":
+				box = AABB(Vector3(-0.75, 0, -0.5), Vector3(1.5, 1.3, 1.0))
 	else:
-		var b := Lib.measure(selected, false)
+		var b := Lib.measure(n, false)
 		if b.size.length() > 0.01:
 			box = b
-	_sel_box.visible = true
-	_sel_box.global_transform = selected.global_transform * Transform3D(Basis.from_scale(box.size * 1.04 + Vector3.ONE * 0.05), box.get_center())
+	return box
+
+
+## Everything under the mouse that can be selected, nearest first: [[distance, node], ...]
+## Spots are hit through their whole shape (not just one point), blocks and props
+## through their meshes; tiny far-away spots also count when the mouse is close on screen.
+func _pick_candidates(screen: Vector2) -> Array:
+	var ro := cam.project_ray_origin(screen)
+	var rd := cam.project_ray_normal(screen)
+	var found := {}
+	# blocks and props: the meshes the ray goes through
+	for e in _pick:
+		var mi: MeshInstance3D = e[0]
+		if not is_instance_valid(mi) or not mi.is_visible_in_tree():
+			continue
+		var owner_n := _owner_of(mi)
+		if owner_n == null:
+			continue
+		var xf := mi.global_transform
+		if (xf * mi.get_aabb()).grow(0.05).intersects_ray(ro, rd) == null:
+			continue
+		var inv := xf.affine_inverse()
+		var hit := _hit_local(e[1], inv * ro, (inv.basis * rd).normalized())
+		if hit.is_empty():
+			continue
+		var d := ro.distance_to(xf * (hit.position as Vector3))
+		if d < float(found.get(owner_n, INF)):
+			found[owner_n] = d
+	# spots: their shape's box, or near them on screen
+	for t in SPOT_TYPES:
+		for m in _spots(t):
+			var n := m as Node3D
+			var wb: AABB = n.global_transform * _local_box(n).grow(0.1)
+			var hp = wb.intersects_ray(ro, rd)
+			var d2 := INF
+			if hp != null:
+				d2 = ro.distance_to(hp)
+			else:
+				var top := n.global_position + Vector3.UP * minf(1.0, _local_box(n).size.y * 0.5)
+				if not cam.is_position_behind(top) and cam.unproject_position(top).distance_to(screen) < 24.0:
+					d2 = ro.distance_to(top) + 0.5
+			if d2 < float(found.get(n, INF)):
+				found[n] = d2
+	var out := []
+	for n in found:
+		out.append([found[n], n])
+	out.sort_custom(func(a, b): return a[0] < b[0])
+	return out
+
+
+## What a click picks: the nearest thing of this mode's kind; if there's none,
+## the nearest of the other kind (and the editor switches mode for it). Clicking
+## the same place again steps to the next thing behind.
+func _pick_at(screen: Vector2, cycle := false) -> Node3D:
+	var cands := _pick_candidates(screen)
+	if cands.is_empty():
+		return null
+	var mine := cands.filter(func(c): return _selectable(c[1]))
+	var list: Array = mine if not mine.is_empty() else cands
+	var i := 0
+	if cycle and selected:
+		for k in list.size():
+			if list[k][1] == selected:
+				i = (k + 1) % list.size()
+				break
+	return list[i][1]
 
 
 # ---------------------------------------------------------------- nav (a grid of walkable squares)

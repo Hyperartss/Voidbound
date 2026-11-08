@@ -22,6 +22,9 @@ var _stage: PreviewStage
 var _cur_path := ""
 var _cur: PropData
 var _busy := false
+var _undo: Array = []           # [what, Callable] — newest last
+var _rec_key := ""              # path|prop of the last recorded edit (typing makes one step, not one per key)
+const BIN := "res://library/.deleted"   # deleted props wait here (hidden from Godot) so they can be undone
 var _pick_dlg: ConfirmationDialog
 var _pick_checks: Array = []
 
@@ -38,12 +41,16 @@ func _ready() -> void:
 	lv.add_child(WsUI.header("LIBRARY"))
 	lv.add_child(WsUI.button("＋ Add models…", _add_files, 0, "Pick one or more model files: they're copied into the library (with their textures)"))
 	lv.add_child(WsUI.button("＋ Add a folder…", _add_folder, 0, "Pick a folder: choose which of the models in it to add"))
-	lv.add_child(WsUI.label("They go into the category picked below.", 11, WsUI.C_DIM))
+	lv.add_child(WsUI.label("Or drag model files / folders from your file manager onto this tab. They go into the category picked below; with \"Everything\" picked, each one gets a best guess from its folder and file name.", 11, WsUI.C_DIM))
 	lv.add_child(HSeparator.new())
 	lv.add_child(WsUI.label("CATEGORIES", 13, WsUI.C_GOLD))
 	_cats = WsUI.vbox(2)
 	lv.add_child(_cats)
 	lv.add_child(WsUI.button("New category…", _new_category))
+	lv.add_child(WsUI.button("Make missing pictures", _make_missing_thumbs, 0, "Render a picture for every prop that has none yet"))
+	lv.add_child(HSeparator.new())
+	lv.add_child(WsUI.button("Undo  (Ctrl+Z)", undo, 0, "Undo the last change in the library (edits, moves and deletes)"))
+	lv.add_child(WsUI.button("Empty deleted props…", _ask_empty_bin, 0, "Deleted props wait in res://library/.deleted so you can undo; this sends them to the system trash"))
 	lv.add_child(HSeparator.new())
 	lv.add_child(WsUI.label("Works with .glb .gltf .fbx .obj .dae (and .blend when Blender is set up). MMD .pmx: convert to .glb in Blender first.", 11, WsUI.C_DIM))
 	# middle: search + gallery
@@ -66,9 +73,12 @@ func _ready() -> void:
 	_count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	top.add_child(_count)
 	_list = WsUI.gallery(96)
+	_list.select_mode = ItemList.SELECT_MULTI
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.item_selected.connect(func(i): _open(str(_list.get_item_metadata(i))))
+	_list.item_selected.connect(func(_i): _on_selection())
+	_list.multi_selected.connect(func(_i, _on): _on_selection())
 	_list.item_clicked.connect(_on_item_clicked)
+	mid.add_child(WsUI.label("Click to edit · Ctrl / Shift-click to edit several at once · right-click to delete", 11, WsUI.C_DIM))
 	mid.add_child(_list)
 	# right: the selected prop
 	var right := WsUI.panel()
@@ -85,6 +95,124 @@ func _ready() -> void:
 	_fill_cats()
 	_fill_list()
 	_show_empty()
+	get_window().files_dropped.connect(_on_files_dropped)
+
+
+func _exit_tree() -> void:
+	if get_window() and get_window().files_dropped.is_connected(_on_files_dropped):
+		get_window().files_dropped.disconnect(_on_files_dropped)
+
+
+## Files / folders dragged in from the file manager.
+func _on_files_dropped(files: PackedStringArray) -> void:
+	if not is_visible_in_tree():
+		return
+	var models := PackedStringArray()
+	for f in files:
+		if DirAccess.dir_exists_absolute(f):
+			_folder_chosen(PackedStringArray([f]))
+			return
+		models.append(f)
+	_import(models)
+
+
+# ---------------------------------------------------------------- undo
+func _push(what: String, cb: Callable) -> void:
+	_undo.append([what, cb])
+	if _undo.size() > 200:
+		_undo.pop_front()
+
+
+## Remember a prop setting before it changes. Typing into a box (same prop,
+## same setting) is one step, not one per key.
+func _record(path: String, prop: String, old) -> void:
+	var key := path + "|" + prop
+	if key == _rec_key:
+		return
+	_rec_key = key
+	_push("change " + prop.replace("_", " "), _restore.bind([[path, prop, old]]))
+
+
+func _restore(list: Array) -> void:
+	for e in list:
+		var r = load(e[0])
+		if r is PropData:
+			r.set(e[1], e[2])
+			Lib.save(r, e[0])
+
+
+func undo() -> void:
+	if _undo.is_empty():
+		ws.status("Nothing to undo in the library.")
+		return
+	var e: Array = _undo.pop_back()
+	_rec_key = ""
+	await (e[1] as Callable).call()
+	EditorInterface.get_resource_filesystem().scan()
+	_fill_cats()
+	_fill_list()
+	if _cur_path != "" and FileAccess.file_exists(_cur_path):
+		_open(_cur_path)
+	else:
+		_show_empty()
+	ws.status("Undid: %s." % e[0])
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not (event is InputEventKey) or not event.is_pressed() or event.is_echo():
+		return
+	var k := event as InputEventKey
+	if not (k.ctrl_pressed and k.keycode == KEY_Z):
+		return
+	var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit or f is TextEdit:
+		return
+	if not get_global_rect().has_point(get_global_mouse_position()):
+		return
+	get_viewport().set_input_as_handled()
+	undo()
+
+
+## Point every map, card and scene that used files in `old_dir` at `new_dir`
+## (Godot finds moved files by their uid anyway; this keeps the paths right too).
+func _repoint(old_dir: String, new_dir: String) -> int:
+	var n := 0
+	var a := old_dir.trim_suffix("/") + "/"
+	var b := new_dir.trim_suffix("/") + "/"
+	for f in Lib._text_files("res://"):
+		if not f.get_extension() in ["tscn", "tres"]:
+			continue
+		var txt := FileAccess.get_file_as_string(f)
+		if not txt.contains(a):
+			continue
+		var fa := FileAccess.open(f, FileAccess.WRITE)
+		if fa:
+			fa.store_string(txt.replace(a, b))
+			fa.close()
+			n += 1
+	return n
+
+
+## Move a folder (props are whole folders). Fixes the paths that point into it.
+func _move_dir(from: String, to: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to.get_base_dir()))
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to)) != OK:
+		return false
+	_repoint(from, to)
+	return true
+
+
+func _ask_empty_bin() -> void:
+	if not DirAccess.dir_exists_absolute(BIN) or DirAccess.get_directories_at(BIN).is_empty():
+		ws.status("No deleted props waiting.")
+		return
+	WsUI.delete_dialog(self, "Empty deleted props", "Send the %d deleted props to the system trash? They can't be undone from here after that." % DirAccess.get_directories_at(BIN).size(), [], _empty_bin)
+
+
+func _empty_bin(_picked: PackedStringArray) -> void:
+	if Lib.trash(BIN) == OK:
+		_undo = _undo.filter(func(e): return not str(e[0]).begins_with("delete"))
+		ws.status("Emptied the deleted props into the system trash.")
 
 
 func on_shown() -> void:
@@ -100,7 +228,10 @@ func _fill_cats() -> void:
 	for p in all:
 		counts[p.res.category] = int(counts.get(p.res.category, 0)) + 1
 	var group := ButtonGroup.new()
-	var rows := [["", "Everything (%d)" % all.size()]]
+	var favs := all.filter(func(p): return p.res.favorite).size()
+	var rows := [["", "Everything (%d)" % all.size()], [PropLib.FAVORITES, "%s (%d)" % [PropLib.FAVORITES, favs]]]
+	if not PropLib.recent.is_empty():
+		rows.append([PropLib.RECENT, "%s (%d)" % [PropLib.RECENT, PropLib.recent.size()]])
 	for c in PropLib.categories():
 		rows.append([c, "%s (%d)" % [c, int(counts.get(c, 0))]])
 	for r in rows:
@@ -128,10 +259,9 @@ func _fill_list() -> void:
 	var n := 0
 	for p in PropLib.all():
 		var r: PropData = p.res
-		if (_cat != "" and r.category != _cat) or not PropLib.matches(r, _search.text):
+		if not PropLib.in_category(r, p.path, _cat) or not PropLib.matches(r, _search.text):
 			continue
-		var pic: String = r.scene.resource_path if r.scene else ""
-		var i := WsUI.gallery_add(_list, r.display_name, pic, p.path, "%s\n%s%s" % [r.display_name, r.category, ("\n" + ", ".join(r.tags)) if not r.tags.is_empty() else ""])
+		var i := WsUI.gallery_add(_list, ("★ " if r.favorite else "") + r.display_name, PropLib.picture_of(r), p.path, "%s\n%s%s" % [r.display_name, r.category, ("\n" + ", ".join(r.tags)) if not r.tags.is_empty() else ""])
 		if p.path == _cur_path:
 			_list.select(i)
 		n += 1
@@ -144,12 +274,13 @@ func _on_item_clicked(i: int, _pos: Vector2, button: int) -> void:
 
 
 # ---------------------------------------------------------------- adding
+## The category new models go into ("" = guess one for each).
 func _target_cat() -> String:
-	return _cat if _cat != "" else "Misc"
+	return "" if _cat in ["", PropLib.FAVORITES, PropLib.RECENT] else _cat
 
 
 func _add_files() -> void:
-	WsUI.pick_many(self, "props", _import, "Add models to the library (%s)" % _target_cat())
+	WsUI.pick_many(self, "props", _import, "Add models to the library (%s)" % (_target_cat() if _target_cat() != "" else "best-guess categories"))
 
 
 func _add_folder() -> void:
@@ -167,7 +298,7 @@ func _folder_chosen(paths: PackedStringArray) -> void:
 	if _pick_dlg:
 		_pick_dlg.queue_free()
 	_pick_dlg = ConfirmationDialog.new()
-	_pick_dlg.title = "Add which models to %s?" % _target_cat()
+	_pick_dlg.title = "Add which models%s?" % ((" to " + _target_cat()) if _target_cat() != "" else "")
 	_pick_dlg.ok_button_text = "Add"
 	var v := WsUI.vbox(3)
 	var sc := ScrollContainer.new()
@@ -221,13 +352,20 @@ func _import(paths: PackedStringArray) -> void:
 	_busy = true
 	var cat := _target_cat()
 	var ok := 0
+	var dups := 0
+	var scaled := 0
 	var errors := []
 	var last := ""
 	for i in paths.size():
 		ws.status("Adding %d / %d: %s…" % [i + 1, paths.size(), paths[i].get_file()])
 		var r: Dictionary = await PropLib.add(paths[i], cat)
 		if r.ok:
-			ok += 1
+			if r.get("dup", false):
+				dups += 1
+			else:
+				ok += 1
+				if r.get("scaled", false):
+					scaled += 1
 			last = r.path
 		else:
 			errors.append(r.error)
@@ -237,10 +375,15 @@ func _import(paths: PackedStringArray) -> void:
 	_fill_list()
 	if last != "":
 		_open(last)
+	var notes := ""
+	if dups > 0:
+		notes += "  %d already in the library." % dups
+	if scaled > 0:
+		notes += "  %d were huge (centimetres?) and got scaled down: check their Size." % scaled
 	if errors.is_empty():
-		ws.status("Added %d model%s to %s." % [ok, "" if ok == 1 else "s", cat])
+		ws.status("Added %d model%s%s.%s" % [ok, "" if ok == 1 else "s", (" to " + cat) if cat != "" else "", notes])
 	else:
-		ws.status("Added %d, skipped %d: %s" % [ok, errors.size(), errors[0]], true)
+		ws.status("Added %d, skipped %d: %s%s" % [ok, errors.size(), errors[0], notes], true)
 		for e in errors:
 			push_warning("[Library] " + str(e))
 
@@ -260,6 +403,166 @@ func _make_category(t: String) -> void:
 	ws.status("Made the category %s. New models go into it while it's picked." % cname)
 
 
+func _selected_paths() -> PackedStringArray:
+	var out := PackedStringArray()
+	for i in _list.get_selected_items():
+		out.append(str(_list.get_item_metadata(i)))
+	return out
+
+
+func _on_selection() -> void:
+	var sel := _selected_paths()
+	if sel.size() == 1:
+		_open(sel[0])
+	elif sel.size() > 1:
+		_bulk_form(sel)
+
+
+func _make_missing_thumbs() -> void:
+	var todo := PackedStringArray()
+	for p in PropLib.all():
+		if (p.res as PropData).thumbnail == null:
+			todo.append(p.path)
+	await _remake_thumbs(todo)
+
+
+func _remake_thumbs(paths: PackedStringArray) -> void:
+	if _busy:
+		return
+	_busy = true
+	var done := 0
+	for i in paths.size():
+		ws.status("Drawing pictures %d / %d…" % [i + 1, paths.size()])
+		if await PropLib.make_thumbnail(PropLib.get_maker(), paths[i]):
+			done += 1
+	_busy = false
+	EditorInterface.get_resource_filesystem().scan()
+	_fill_list()
+	ws.status("Drew %d picture%s." % [done, "" if done == 1 else "s"])
+
+
+# ---------------------------------------------------------------- several props at once
+func _bulk_form(paths: PackedStringArray) -> void:
+	_cur = null
+	_cur_path = ""
+	_stage.clear()
+	WsUI.clear(_form)
+	_form.add_child(WsUI.header("%d PROPS" % paths.size()))
+	_form.add_child(WsUI.label("Changes here apply to all of them.", 12, WsUI.C_DIM))
+	var cats := [["(keep)", ""]]
+	for c in PropLib.categories():
+		cats.append([c, c])
+	_form.add_child(WsUI.row("Move to", WsUI.options(cats, "", _bulk_move.bind(paths)), 90))
+	_form.add_child(WsUI.row("Bump into", WsUI.options([["(keep)", ""], ["Its shape", "mesh"], ["A box around it", "box"], ["Nothing", "none"]], "", _bulk_set.bind(paths, "collision")), 90))
+	_form.add_child(WsUI.row("Random turn", WsUI.options([["(keep)", ""], ["Yes", true], ["No", false]], "", _bulk_set.bind(paths, "random_yaw")), 90))
+	_form.add_child(WsUI.row("Lean on slopes", WsUI.options([["(keep)", ""], ["Yes", true], ["No", false]], "", _bulk_set.bind(paths, "align_to_floor")), 90))
+	var tl := LineEdit.new()
+	tl.placeholder_text = "type a tag, press Enter"
+	tl.text_submitted.connect(_bulk_tag.bind(paths))
+	_form.add_child(WsUI.row("Add a tag", tl, 90))
+	var bh := HFlowContainer.new()
+	bh.add_child(WsUI.button("★ Star all", _bulk_set.bind(true, paths, "favorite")))
+	bh.add_child(WsUI.button("Unstar all", _bulk_set.bind(false, paths, "favorite")))
+	bh.add_child(WsUI.button("Remake pictures", _remake_thumbs.bind(paths)))
+	bh.add_child(WsUI.button("Delete all…", _ask_delete_many.bind(paths)))
+	_form.add_child(bh)
+
+
+func _bulk_set(v, paths: PackedStringArray, prop: String) -> void:
+	if typeof(v) == TYPE_STRING and str(v) == "":
+		return
+	var old := []
+	for p in paths:
+		var r = load(p)
+		if r is PropData:
+			old.append([p, prop, r.get(prop)])
+			r.set(prop, v)
+			Lib.save(r, p)
+	_push("set %s on %d props" % [prop.replace("_", " "), old.size()], _restore.bind(old))
+	_fill_cats()
+	_fill_list()
+	ws.status("Set %s on %d props." % [prop.replace("_", " "), paths.size()])
+
+
+func _bulk_tag(v: String, paths: PackedStringArray) -> void:
+	var t := v.strip_edges().to_lower()
+	if t == "":
+		return
+	var old := []
+	for p in paths:
+		var r = load(p)
+		if r is PropData and not (r as PropData).tags.has(t):
+			old.append([p, "tags", (r.tags as PackedStringArray).duplicate()])
+			var tags: PackedStringArray = r.tags.duplicate()
+			tags.append(t)
+			r.tags = tags
+			Lib.save(r, p)
+	_push("tag %d props" % old.size(), _restore.bind(old))
+	ws.status("Tagged %d props \"%s\"." % [paths.size(), t])
+
+
+func _bulk_move(cat, paths: PackedStringArray) -> void:
+	if str(cat) == "":
+		return
+	var moved := 0
+	var back := []
+	for p in paths:
+		var r = load(p)
+		var was: String = r.category if r is PropData else ""
+		var np := _move_one(p, str(cat))
+		if np != "":
+			moved += 1
+			back.append([np, was])
+	_push("move %d props" % back.size(), _move_back.bind(back))
+	EditorInterface.get_resource_filesystem().scan()
+	_fill_cats()
+	_fill_list()
+	ws.status("Moved %d props to %s." % [moved, cat])
+
+
+func _ask_delete_many(paths: PackedStringArray) -> void:
+	var dirs := PackedStringArray()
+	for p in paths:
+		dirs.append(p.get_base_dir())
+	WsUI.delete_dialog(self, "Delete props", "Delete these %d props (models and textures)? Ctrl+Z brings them back until you empty the deleted props.\nCopies already placed in maps will be missing their model meanwhile." % dirs.size(), [], _do_delete_many.bind(dirs))
+
+
+func _do_delete_many(_picked: PackedStringArray, dirs: PackedStringArray) -> void:
+	var done := []
+	for d in dirs:
+		var binned := _bin(d)
+		if binned != "":
+			done.append([binned, d])
+	_push("delete %d props" % done.size(), _unbin.bind(done))
+	EditorInterface.get_resource_filesystem().scan()
+	_show_empty()
+	_fill_cats()
+	_fill_list()
+	ws.status("Deleted %d props (Ctrl+Z brings them back)." % done.size())
+
+
+## Move a prop's folder into the hidden bin. Returns where it went, or "".
+func _bin(dir: String) -> String:
+	var to := BIN.path_join("%d_%s" % [Time.get_unix_time_from_system(), dir.get_file()])
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BIN))
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(dir), ProjectSettings.globalize_path(to)) != OK:
+		ws.status("Couldn't delete %s." % dir, true)
+		return ""
+	return to
+
+
+func _unbin(list: Array) -> void:
+	for e in list:
+		if DirAccess.dir_exists_absolute(e[0]) and not DirAccess.dir_exists_absolute(e[1]):
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path((e[1] as String).get_base_dir()))
+			DirAccess.rename_absolute(ProjectSettings.globalize_path(e[0]), ProjectSettings.globalize_path(e[1]))
+
+
+func _move_back(list: Array) -> void:
+	for e in list:
+		_move_one(e[0], e[1])
+
+
 # ---------------------------------------------------------------- one prop
 func _show_empty() -> void:
 	_cur = null
@@ -276,9 +579,12 @@ func _open(path: String) -> void:
 	var r = load(path)
 	if not (r is PropData):
 		return
+	if path != _cur_path:
+		_rec_key = ""
 	_cur_path = path
 	_cur = r
 	_stage.show_prop(_cur.scene, _cur.scale)
+	_stage.show_person(true)
 	_build_form()
 
 
@@ -298,6 +604,8 @@ func _build_form() -> void:
 	_form.add_child(WsUI.check("Random turn when placed", r.random_yaw, _put.bind("random_yaw")))
 	_form.add_child(WsUI.row("Size wobble ±", WsUI.spin(r.scale_jitter, 0.0, 0.9, 0.05, _put.bind("scale_jitter")), 90))
 	_form.add_child(WsUI.row("Sink into floor", WsUI.spin(r.sink, 0.0, 5.0, 0.02, _put.bind("sink")), 90))
+	_form.add_child(WsUI.check("Lean with the slope (rocks, debris)", r.align_to_floor, _put.bind("align_to_floor")))
+	_form.add_child(WsUI.check("★ Favourite", r.favorite, _put.bind("favorite")))
 	var box: AABB = Lib.measure(_stage.prop, false) if _stage.prop else AABB()
 	if box.size.length() > 0.0:
 		_form.add_child(WsUI.label("About %.1f × %.1f × %.1f m at this size." % [box.size.x * r.scale, box.size.y * r.scale, box.size.z * r.scale], 12, WsUI.C_DIM))
@@ -306,6 +614,7 @@ func _build_form() -> void:
 		_form.add_child(src)
 	var bh := HFlowContainer.new()
 	bh.add_child(WsUI.button("Place in level", _place, 0, "Open the level editor's DECORATE mode with this prop picked"))
+	bh.add_child(WsUI.button("Remake picture", _remake_thumbs.bind(PackedStringArray([_cur_path]))))
 	bh.add_child(WsUI.button("Show files", _show_files))
 	bh.add_child(WsUI.button("Delete…", _ask_delete.bind(_cur_path)))
 	_form.add_child(bh)
@@ -321,10 +630,13 @@ func _save() -> void:
 
 
 func _put(v, prop: String) -> void:
+	_record(_cur_path, prop, _cur.get(prop))
 	_cur.set(prop, v)
 	_save()
-	if prop == "display_name":
+	if prop in ["display_name", "favorite"]:
 		_fill_list()
+	if prop == "favorite":
+		_fill_cats()
 
 
 func _put_tags(v: String) -> void:
@@ -332,14 +644,17 @@ func _put_tags(v: String) -> void:
 	for t in v.split(",", false):
 		if t.strip_edges() != "":
 			tags.append(t.strip_edges().to_lower())
+	_record(_cur_path, "tags", _cur.tags.duplicate())
 	_cur.tags = tags
 	_save()
 
 
 func _put_scale(v: float) -> void:
+	_record(_cur_path, "scale", _cur.scale)
 	_cur.scale = v
 	_save()
 	_stage.show_prop(_cur.scene, _cur.scale)
+	_stage.show_person(true)
 
 
 ## Change category: the prop's folder moves to the new category's folder.
@@ -347,24 +662,38 @@ func _move_to(cat) -> void:
 	var c := str(cat)
 	if c == _cur.category:
 		return
-	var from := _cur_path.get_base_dir()
-	var to := PropLib.ROOT.path_join(c).path_join(from.get_file())
-	if DirAccess.dir_exists_absolute(to):
-		ws.status("%s already has a %s." % [c, from.get_file()], true)
-		_build_form()
-		return
-	_cur.category = c
-	_save()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to.get_base_dir()))
-	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
-	if err != OK:
-		ws.status("Couldn't move the folder (error %d). The category is changed but the files stay in %s." % [err, from], true)
-	else:
-		_cur_path = to.path_join(_cur_path.get_file())
+	var was := _cur.category
+	var np := _move_one(_cur_path, c)
+	if np != "":
+		_push("move to " + c, _move_back.bind([[np, was]]))
+		_cur_path = np
+		_cur = load(np)
 		EditorInterface.get_resource_filesystem().scan()
-		ws.status("Moved to %s. (Placed copies in maps that are open elsewhere keep the old path until reopened.)" % c)
+		ws.status("Moved to %s." % c)
 	_fill_cats()
 	_fill_list()
+	_build_form()
+
+
+## Move one prop's folder into another category. Returns its new card path, or "".
+func _move_one(path: String, c: String) -> String:
+	var r = load(path)
+	if not (r is PropData):
+		return ""
+	var from := path.get_base_dir()
+	var to := PropLib.ROOT.path_join(c).path_join(from.get_file())
+	if from == to or DirAccess.dir_exists_absolute(to):
+		ws.status("%s already has a %s." % [c, from.get_file()], true)
+		return ""
+	var was: String = r.category
+	r.category = c
+	Lib.save(r, path)
+	if not _move_dir(from, to):
+		r.category = was
+		Lib.save(r, path)
+		ws.status("Couldn't move %s." % from, true)
+		return ""
+	return to.path_join(path.get_file())
 
 
 func _place() -> void:
@@ -384,19 +713,20 @@ func _ask_delete(path: String) -> void:
 	if r is PropData and r.scene:
 		model = r.scene.resource_path
 		used.append_array(Lib.users_of(model, PackedStringArray([dir])))
-	var text := "Move %s (its model and textures) to the trash?" % dir
+	var text := "Delete %s (its model and textures)? Ctrl+Z in the library brings it back until you empty the deleted props." % dir
 	if not used.is_empty():
 		text += "\n\nIt's placed in: %s\nThose copies will be missing their model." % ", ".join(Array(used).map(func(u): return str(u).get_file()))
 	WsUI.delete_dialog(self, "Delete prop", text, [], _do_delete.bind(dir))
 
 
 func _do_delete(_picked: PackedStringArray, dir: String) -> void:
-	if Lib.trash(dir) != OK:
-		ws.status("Couldn't move %s to the trash." % dir, true)
+	var binned := _bin(dir)
+	if binned == "":
 		return
+	_push("delete " + dir.get_file(), _unbin.bind([[binned, dir]]))
 	EditorInterface.get_resource_filesystem().scan()
 	if _cur_path.begins_with(dir):
 		_show_empty()
 	_fill_cats()
 	_fill_list()
-	ws.status("Moved %s to the trash." % dir)
+	ws.status("Deleted %s (Ctrl+Z brings it back)." % dir.get_file())

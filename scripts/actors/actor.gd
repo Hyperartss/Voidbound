@@ -64,6 +64,11 @@ var move_speed_seen := 0.0     # for the walk cycle
 
 # --- visuals ---
 var rig: CharacterRig
+## The body's visible parts (model, aura, name). Physics moves the actor 60
+## times a second; this follows smoothly in between so it doesn't judder.
+var vis: Node3D
+var _xf_prev := Transform3D()
+var _xf_cur := Transform3D()
 var body_height := 1.8
 var aura: MeshInstance3D
 var _aura_color := Color(0, 0, 0, 0)
@@ -77,6 +82,8 @@ var _repath_t := 0.0
 var _stuck_t := 0.0
 var _unstick_t := 0.0
 var _unstick_dir := Vector3.ZERO
+var stuck_strikes := 0         # bots: times stuck lately (brains give up on that goal at 3)
+var _strike_t := 0.0
 
 # --- perks ---
 var perks: Array = []          # PerkEffect (host only)
@@ -136,6 +143,10 @@ func _physics_process(delta: float) -> void:
 			if speed_mods[k].time <= 0.0:
 				speed_mods.erase(k)
 		host_update(delta)
+		_strike_t += delta
+		if _strike_t > 6.0:
+			_strike_t = 0.0
+			stuck_strikes = maxi(0, stuck_strikes - 1)
 		if vault_dur > 0.0:
 			_update_vault(delta)
 		ext_mult = compute_ext_mult()
@@ -159,10 +170,29 @@ func _physics_process(delta: float) -> void:
 	_prev_pos = global_position
 	move_speed_seen = lerpf(move_speed_seen, Vector2(v.x, v.z).length(), clampf(delta * 10.0, 0, 1))
 	update_visuals(delta)
+	_xf_prev = _xf_cur
+	_xf_cur = global_transform
 	want_attack = false
 	want_ability = false
 	want_struggle = false
 	wiggle_presses = 0
+
+
+func _process(_delta: float) -> void:
+	if vis:
+		vis.global_transform = smooth_xf()
+
+
+## Where the body is drawn this frame (between the last two physics steps).
+func smooth_xf() -> Transform3D:
+	if m() == null or not m().running or not is_inside_tree():
+		return global_transform
+	if _xf_cur.origin != global_position:
+		_xf_prev = global_transform          # moved outside physics (spawn, teleport)
+		_xf_cur = global_transform
+	if _xf_prev.origin.distance_to(_xf_cur.origin) > 2.5:
+		return _xf_cur                        # a jump, not a walk: don't slide
+	return _xf_prev.interpolate_with(_xf_cur, Engine.get_physics_interpolation_fraction())
 
 
 # --- overridables ---
@@ -299,15 +329,26 @@ func _step_up(fwd: Vector3) -> void:
 
 func _check_stuck(delta: float, dir: Vector3, spd: float) -> void:
 	var real := get_real_velocity()
-	if Vector2(real.x, real.z).length() < spd * 0.2:
+	if Vector2(real.x, real.z).length() < spd * 0.25:
 		_stuck_t += delta
-		if _stuck_t > 0.5:
+		if _stuck_t > 0.4:
 			_stuck_t = 0.0
+			stuck_strikes += 1
+			_strike_t = 0.0
+			# back off toward where the path came from (that was open), a bit sideways
+			var back := -dir
+			if path_i >= 1 and path_i - 1 < path.size():
+				var b := Game.flat(path[path_i - 1] - global_position)
+				if b.length() > 0.2:
+					back = b.normalized()
+			var wall := get_wall_normal() if is_on_wall() else Vector3.ZERO
+			var side := Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
+			if wall != Vector3.ZERO:
+				side = Game.flat(wall).normalized() * 0.7 + side * 0.3
+			_unstick_dir = (back * 0.6 + side).normalized()
+			_unstick_t = 0.3 + 0.15 * mini(stuck_strikes, 4)
 			_repath_t = 0.0
 			path = PackedVector3Array()
-			var side := Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
-			_unstick_dir = (-dir * 0.5 + side).normalized()
-			_unstick_t = 0.35
 	else:
 		_stuck_t = 0.0
 
@@ -363,7 +404,7 @@ func navigate_to(goal: Vector3, delta: float, arrive := 0.7) -> bool:
 		return true
 	_repath_t -= delta
 	if path.is_empty() or _repath_t <= 0.0 or path_goal.distance_to(goal) > 1.0:
-		path = m().find_path(here, goal)
+		path = _inset_corners(m().find_path(here, goal))
 		path_i = mini(1, path.size() - 1)
 		path_goal = goal
 		_repath_t = 0.6 + randf() * 0.4
@@ -375,6 +416,27 @@ func navigate_to(goal: Vector3, delta: float, arrive := 0.7) -> bool:
 	var to := Game.flat(path[path_i] - here)
 	move_dir = to.normalized() if to.length() > 0.05 else Vector3.ZERO
 	return false
+
+
+## Paths hug corners exactly, which drives a body into the wall there: push
+## each corner out a little, away from what the path bends around (only where
+## that's still walkable).
+func _inset_corners(p: PackedVector3Array) -> PackedVector3Array:
+	if p.size() < 3 or m() == null:
+		return p
+	for i in range(1, p.size() - 1):
+		var din := Game.flat(p[i] - p[i - 1])
+		var dout := Game.flat(p[i + 1] - p[i])
+		if din.length() < 0.05 or dout.length() < 0.05:
+			continue
+		var inside := dout.normalized() - din.normalized()
+		if inside.length() < 0.15:
+			continue          # nearly straight
+		var q: Vector3 = p[i] - inside.normalized() * 0.45
+		var on := m().snap_to_nav(q, Vector3.INF)
+		if on != Vector3.INF and Game.hdist(on, q) < 0.15:
+			p[i] = Vector3(q.x, p[i].y, q.z)
+	return p
 
 
 func path_length() -> float:
@@ -431,8 +493,15 @@ func build_body(color: Color, radius: float, height: float, model: PackedScene) 
 	cs.shape = cap
 	cs.position.y = height * 0.5
 	add_child(cs)
+	vis = Node3D.new()
+	vis.name = "Visual"
+	vis.top_level = true
+	add_child(vis)
+	_xf_prev = global_transform
+	_xf_cur = global_transform
+	vis.global_transform = global_transform
 	rig = CharacterRig.new()
-	add_child(rig)
+	vis.add_child(rig)
 	rig.setup(model, height, color, data.animations if data else {})
 	aura = MeshInstance3D.new()
 	var am := CapsuleMesh.new()
@@ -441,11 +510,11 @@ func build_body(color: Color, radius: float, height: float, model: PackedScene) 
 	aura.mesh = am
 	aura.position.y = height * 0.5
 	aura.visible = false
-	add_child(aura)
+	vis.add_child(aura)
 	name_tag = Game.label3d("", 40, Color(1, 1, 1, 0.9), 10)
 	name_tag.position.y = height + 0.35
 	name_tag.visible = false
-	add_child(name_tag)
+	vis.add_child(name_tag)
 
 
 func show_aura(on: bool, color := Color.RED) -> void:

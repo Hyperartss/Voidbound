@@ -11,6 +11,7 @@ var world: Node3D
 var cam: Camera3D
 var rig: CharacterRig
 var prop: Node3D
+var _person: MeshInstance3D
 var yaw := 0.6
 var pitch := -0.18
 var dist := 4.0
@@ -164,6 +165,9 @@ func clear() -> void:
 	if prop:
 		prop.queue_free()
 		prop = null
+	if _person:
+		_person.queue_free()
+		_person = null
 
 
 ## Show a plain model (a library prop) standing on the floor, framed.
@@ -188,3 +192,31 @@ func show_prop(ps: PackedScene, s := 1.0) -> Node3D:
 func snapshot(path: String) -> Error:
 	var img := viewport.get_texture().get_image()
 	return img.save_png(path)
+
+
+## A see-through 1.8 m person beside the prop, to judge its size by.
+func show_person(on: bool) -> void:
+	if _person:
+		_person.queue_free()
+		_person = null
+	if not on or prop == null:
+		return
+	var box: AABB = preload("res://addons/voidbound_workshop/lib.gd").measure(prop, true)
+	_person = MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.25
+	cap.height = 1.8
+	_person.mesh = cap
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.4, 0.75, 1.0, 0.35)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_person.material_override = m
+	world.add_child(_person)
+	var x := maxf(box.size.x * 0.5 + 0.5, 0.6)
+	_person.position = Vector3(x, 0.9, 0)
+	# frame both
+	var h := maxf(box.size.y, 1.8)
+	target = Vector3(x * 0.5, h * 0.5, 0)
+	dist = clampf(Vector2(box.size.x + x * 2.0, h).length() * 1.3, 2.5, 400.0)
+	_update_cam()

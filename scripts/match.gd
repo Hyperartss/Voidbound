@@ -116,7 +116,8 @@ func _spawn_objectives() -> void:
 		var h := Hook.new()
 		h.index = hooks.size()
 		add_child(h)
-		h.global_transform = _flat_xf(mk)
+		# the hook's arm (and whoever hangs from it) goes the way the spot's arrow points
+		h.global_transform = Transform3D(Basis(Vector3.UP, mk.global_rotation.y + PI), mk.global_position)
 		hooks.append(h)
 	for mk in _markers("spot_gate"):
 		var gt := ExitGate.new()
@@ -164,14 +165,18 @@ func _pick(list: Array, n: int, rng: RandomNumberGenerator) -> Array:
 
 
 ## Where this match's generators go. The map says how (its "vb_gens" setting):
-##   "random" (default)  anywhere on the walkable area, spread out
-##   "spots"             only at the generator spots placed in the level editor
-##   "mixed"             the spots first, the rest at random
+##   "spots"   7 picked at random from the generator spots placed in the level
+##             editor (the default when the map has any)
+##   "random"  anywhere on the walkable area, spread out (default with no spots)
+##   "mixed"   the spots first, the rest at random
 func _generator_places(rng: RandomNumberGenerator) -> Array:
-	var mode := str(map_root.get_meta("vb_gens", "random"))
+	var spots := _markers("spot_generator")
+	var mode := str(map_root.get_meta("vb_gens", "spots" if not spots.is_empty() else "random"))
+	if mode == "spots" and spots.size() < Game.GENS_REQUIRED:
+		mode = "mixed"
 	var out := []
 	if mode != "random":
-		for mk in _pick(_markers("spot_generator"), Game.GENS_ON_MAP, rng):
+		for mk in _pick(spots, Game.GENS_ON_MAP, rng):
 			out.append(_flat_xf(mk))
 		if mode == "spots" and out.size() >= Game.GENS_REQUIRED:
 			return out
@@ -184,7 +189,7 @@ func _generator_places(rng: RandomNumberGenerator) -> Array:
 ## Random spots on the walkable area: spread apart, away from spawns and other
 ## objects, with room around them. Deterministic (same picks on every machine).
 func _random_gen_places(n: int, taken: Array, rng: RandomNumberGenerator) -> Array:
-	var tris := _nav_triangles()
+	var tris := _nav_triangles(true)
 	if tris.is_empty():
 		return []
 	var total := 0.0
@@ -247,17 +252,27 @@ func _random_gen_places(n: int, taken: Array, rng: RandomNumberGenerator) -> Arr
 	return out
 
 
-## The walkable area as triangles: [a, b, c, area] in world space.
-func _nav_triangles() -> Array:
+## The walkable area as triangles: [a, b, c, area] in world space. reachable_only:
+## just the part connected to the survivors' spawn (no rooftops or sealed rooms).
+func _nav_triangles(reachable_only := false) -> Array:
 	var regs := map_root.find_children("*", "NavigationRegion3D", true, false)
 	var out := []
+	var anchor := Vector3.INF
+	var sp := _markers("spot_survivor")
+	if not sp.is_empty():
+		anchor = (sp[0] as Node3D).global_position
 	for reg in regs:
 		var nm: NavigationMesh = reg.navigation_mesh
 		if nm == null:
 			continue
 		var xf: Transform3D = reg.global_transform
 		var verts := nm.get_vertices()
+		var keep := {}
+		if reachable_only and anchor != Vector3.INF:
+			keep = _connected_polys(nm, xf, anchor)
 		for i in nm.get_polygon_count():
+			if not keep.is_empty() and not keep.has(i):
+				continue
 			var poly := nm.get_polygon(i)
 			for j in range(1, poly.size() - 1):
 				var a: Vector3 = xf * verts[poly[0]]
@@ -267,6 +282,42 @@ func _nav_triangles() -> Array:
 				if area > 0.01:
 					out.append([a, b, c, area])
 	return out
+
+
+## The polygons you can walk to from the one nearest `anchor` (they connect
+## through shared corners). {index: true}
+func _connected_polys(nm: NavigationMesh, xf: Transform3D, anchor: Vector3) -> Dictionary:
+	var verts := nm.get_vertices()
+	var by_vert := {}
+	var start := -1
+	var best := INF
+	for i in nm.get_polygon_count():
+		var poly := nm.get_polygon(i)
+		var c := Vector3.ZERO
+		for vi in poly:
+			if not by_vert.has(vi):
+				by_vert[vi] = []
+			(by_vert[vi] as Array).append(i)
+			c += verts[vi]
+		c = xf * (c / maxf(1.0, poly.size()))
+		var d := c.distance_squared_to(anchor)
+		if d < best:
+			best = d
+			start = i
+	var seen := {}
+	if start < 0:
+		return seen
+	var todo := [start]
+	seen[start] = true
+	while not todo.is_empty():
+		var i: int = todo.pop_back()
+		for vi in nm.get_polygon(i):
+			for j in by_vert[vi]:
+				if not seen.has(j):
+					seen[j] = true
+					todo.append(j)
+	# a tiny island means the spawn sits off the mesh: don't filter at all
+	return seen if seen.size() > nm.get_polygon_count() / 10 else {}
 
 
 func _spawn_actors() -> void:

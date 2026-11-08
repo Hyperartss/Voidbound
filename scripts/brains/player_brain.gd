@@ -18,6 +18,7 @@ var _struggle_n := 0
 var _wiggle_n := 0
 var _last_wiggle_key := ""
 var _shake := 0.0
+var _cam_off := Vector3.ZERO     # killer: eye position on the body
 
 
 func _ready() -> void:
@@ -27,7 +28,8 @@ func _ready() -> void:
 	cam.far = 400.0
 	if me is Killer:
 		cam.fov = me.kdata.field_of_view * 0.8
-		cam.position = Vector3(0, me.kdata.camera_position.y, -me.kdata.camera_position.z - 0.05)
+		_cam_off = Vector3(0, me.kdata.camera_position.y, -me.kdata.camera_position.z - 0.05)
+		cam.top_level = true          # placed every frame (smooth), not just on physics steps
 		me.add_child(cam)
 		me.set_body_layers(2)
 		cam.cull_mask = 0xFFFFF & ~2
@@ -109,15 +111,18 @@ func think(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var at: Vector3 = me.smooth_xf().origin
 	if _pivot:
-		var target: Vector3 = me.global_position + Vector3.UP * (1.55 if me.free_moving() else 1.2)
+		var target: Vector3 = at + Vector3.UP * (1.55 if me.free_moving() else 1.2)
 		if me is Survivor and me.status == Survivor.Status.DOWNED:
-			target = me.global_position + Vector3.UP * 0.9
+			target = at + Vector3.UP * 0.9
 		_pivot.global_position = _pivot.global_position.lerp(target, clampf(delta * 14.0, 0, 1))
 		_pivot.rotation = Vector3(pitch, yaw, 0)
 		_arm.position = Vector3(0.45, 0, 0)
 	else:
-		cam.rotation.x = pitch
+		# mouse look every frame, from the smoothed body position
+		var turn := Basis(Vector3.UP, yaw if me.free_moving() else me.rotation.y)
+		cam.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, pitch), at + turn * _cam_off)
 		_shake = maxf(0.0, _shake - delta)
 		cam.h_offset = randf_range(-1, 1) * _shake * 0.05
 		cam.v_offset = randf_range(-1, 1) * _shake * 0.05

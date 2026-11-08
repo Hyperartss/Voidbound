@@ -18,6 +18,7 @@ var _think_t := 0.0
 var _gen_pick: Node = null
 var _side_job: Node = null      # a chest or totem we're doing on the way
 var _hide_t := 0.0
+var _bad := {}                  # goals we kept getting stuck on -> clock time to try again
 
 
 func m() -> VoidMatch:
@@ -170,7 +171,7 @@ func _repair(delta: float, k: Killer, kd: float) -> void:
 		var best = null
 		var best_sc := INF
 		for g in m().generators:
-			if g.completed or g.blocked > 0.0:
+			if g.completed or g.blocked > 0.0 or m().clock < float(_bad.get(g, -1.0)):
 				continue
 			var d: float = me.global_position.distance_to(g.global_position)
 			var sc: float = d - g.progress * 0.25
@@ -186,6 +187,13 @@ func _repair(delta: float, k: Killer, kd: float) -> void:
 		me.stop()
 		return
 	var g: Generator = _gen_pick
+	if me.stuck_strikes >= 3:
+		# can't get there from here: try another one for a while
+		_bad[g] = m().clock + 20.0
+		me.stuck_strikes = 0
+		_gen_pick = null
+		_think_t = 0.0
+		return
 	var sides := [g.global_transform.basis.x * 1.3, -g.global_transform.basis.x * 1.3, g.global_transform.basis.z * 1.15, -g.global_transform.basis.z * 1.15]
 	var side: Vector3 = sides[me.slot % 4]
 	var spot := m().snap_to_nav(g.global_position + side, g.global_position + side)
@@ -219,6 +227,9 @@ func _flee(delta: float, k: Killer) -> void:
 				me.want_interact = true
 			return
 	_flee_t -= delta
+	if me.stuck_strikes >= 2:
+		me.stuck_strikes = 0
+		_flee_t = 0.0
 	if _flee_to == Vector3.INF or _flee_t <= 0.0 or Game.hdist(me.global_position, _flee_to) < 2.0:
 		_flee_t = 3.0
 		var best := Vector3.INF

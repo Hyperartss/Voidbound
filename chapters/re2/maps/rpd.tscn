@@ -81,10 +81,6 @@ gizmo_extents = 1.0
 transform = Transform3D(0.9199503, 0, -0.392035, 0, 1, 0, 0.392035, 0, 0.9199503, -8.295759, 10.908995, 28.997349)
 gizmo_extents = 1.0
 
-[node name="Hook3" type="Marker3D" parent="Markers" unique_id=460064772 groups=["spot_hook"]]
-transform = Transform3D(0.99993455, 0, 0.011356562, 0, 1, 0, -0.011356562, 0, 0.99993455, -53, 3.1634986, -3.5)
-gizmo_extents = 1.0
-
 [node name="Hook4" type="Marker3D" parent="Markers" unique_id=913465487 groups=["spot_hook"]]
 transform = Transform3D(0.9999727, 0, 0.007383749, 0, 1, 0, -0.007383749, 0, 0.9999727, 39.5, 3.2015018, -14.5)
 gizmo_extents = 1.0
@@ -126,7 +122,7 @@ transform = Transform3D(-0.6419966, 0, -0.7667074, 0, 1, 0, 0.7667074, 0, -0.641
 gizmo_extents = 1.0
 
 [node name="Gate3" type="Marker3D" parent="Markers" unique_id=1987319268 groups=["spot_gate"]]
-transform = Transform3D(-0.11107893, 0, -0.99381125, 0, 1, 0, 0.99381125, 0, -0.11107893, -10, 4.25, -12)
+transform = Transform3D(0.026299357, 0, -0.9996538, 0, 1, 0, 0.9996538, 0, 0.026299357, -10, 4.25, -12)
 gizmo_extents = 1.0
 
 [node name="Hook13" type="Marker3D" parent="Markers" unique_id=583321130 groups=["spot_hook"]]
@@ -167,6 +163,14 @@ gizmo_extents = 1.0
 
 [node name="Gate4" type="Marker3D" parent="Markers" unique_id=705829302 groups=["spot_gate"]]
 transform = Transform3D(-0.9998069, 0, 0.019650776, 0, 1, 0, -0.019650776, 0, -0.9998069, 58.5, 3.2015026, -26.5)
+gizmo_extents = 1.0
+
+[node name="Window2" type="Marker3D" parent="Markers" unique_id=1646610116 groups=["spot_window"]]
+transform = Transform3D(0.0054682195, 0, -0.99998504, 0, 1, 0, 0.99998504, 0, 0.0054682195, -9.929573, 11.045871, -12)
+gizmo_extents = 1.0
+
+[node name="Window3" type="Marker3D" parent="Markers" unique_id=1386905436 groups=["spot_window"]]
+transform = Transform3D(0.0002871845, 0, 1, 0, 1, 0, -1, 0, 0.0002871845, 9.697652, 11.045711, 14.5)
 gizmo_extents = 1.0
 
 [node name="NavEdits" type="Node3D" parent="." unique_id=1263064933]

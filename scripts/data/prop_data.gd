@@ -26,3 +26,11 @@ extends Resource
 @export_range(0.0, 0.9, 0.05) var scale_jitter := 0.0
 ## Sink it this far into the floor (metres) so it doesn't float on slopes.
 @export var sink := 0.0
+## Tilt with the slope it's placed on (rocks, debris) instead of standing upright.
+@export var align_to_floor := false
+## Starred in the library.
+@export var favorite := false
+## A picture of it for the library (made when it's added).
+@export var thumbnail: Texture2D
+## Fingerprint of the original file, so the same model isn't added twice.
+@export var source_md5 := ""
