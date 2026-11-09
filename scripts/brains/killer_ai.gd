@@ -14,6 +14,8 @@ var _swing_cd := 0.0
 var _kick_gen = null
 var _visited := {}
 var _search_locker = null
+var _pick_t := 0.0
+var _pick_cache = null            # last _pick_target() result (raycasts are re-done ~8x a second, not every tick)
 
 
 func m() -> VoidMatch:
@@ -51,7 +53,7 @@ func _decide(delta: float) -> void:
 		return
 	# pick up a downed survivor
 	var downed = _nearest(m().survivors.filter(func(s): return s.status == Survivor.Status.DOWNED))
-	var visible_s := _pick_target()
+	var visible_s := _pick_cached(delta)
 	if downed and (visible_s == null or Game.hdist(downed.global_position, me.global_position) < 14.0):
 		state = "pickup"
 		if me.navigate_to(downed.global_position, delta, 1.4):
@@ -114,6 +116,16 @@ func _chase(delta: float) -> void:
 	else:
 		if me.navigate_to(goal, delta, 0.8) and not seen_now:
 			target = null
+
+
+func _pick_cached(delta: float) -> Survivor:
+	_pick_t -= delta
+	if _pick_t <= 0.0:
+		_pick_t = 0.12
+		_pick_cache = _pick_target()
+	elif _pick_cache != null and (not is_instance_valid(_pick_cache) or _pick_cache.status != Survivor.Status.ALIVE or _pick_cache.is_hidden()):
+		_pick_cache = null
+	return _pick_cache
 
 
 func _pick_target() -> Survivor:

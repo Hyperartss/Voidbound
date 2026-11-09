@@ -70,6 +70,9 @@ var vis: Node3D
 var _xf_prev := Transform3D()
 var _xf_cur := Transform3D()
 var body_height := 1.8
+var body_radius := 0.35
+var _step_vis := 0.0           # visual-only vertical offset that eases out after a step-up
+var _obst_cache = null         # bots: last obstacle_ahead() result (rescanned every few ticks)
 var aura: MeshInstance3D
 var _aura_color := Color(0, 0, 0, 0)
 var name_tag: Label3D
@@ -79,10 +82,17 @@ var path := PackedVector3Array()
 var path_i := 0
 var path_goal := Vector3.INF
 var _repath_t := 0.0
+var _path_age := 0.0
 var _stuck_t := 0.0
 var _unstick_t := 0.0
 var _unstick_dir := Vector3.ZERO
 var stuck_strikes := 0         # bots: times stuck lately (brains give up on that goal at 3)
+## Path searches are the expensive part of bot AI. Cap how many run in one
+## physics tick (all bots together) so they spread out instead of piling up
+## into one long frame.
+const PATHS_PER_TICK := 1
+static var _path_tick := -1
+static var _paths_left := 0
 var _strike_t := 0.0
 
 # --- perks ---
@@ -92,7 +102,7 @@ var perk_data: Array = []      # PerkData (everyone, for the HUD)
 
 func _init() -> void:
 	wall_min_slide_angle = 0.0
-	floor_snap_length = 0.35
+	floor_snap_length = 0.5
 	floor_max_angle = deg_to_rad(50.0)
 
 
@@ -178,7 +188,11 @@ func _physics_process(delta: float) -> void:
 	wiggle_presses = 0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _step_vis != 0.0:
+		_step_vis = lerpf(_step_vis, 0.0, clampf(delta * 18.0, 0.0, 1.0))
+		if absf(_step_vis) < 0.002:
+			_step_vis = 0.0
 	if vis:
 		vis.global_transform = smooth_xf()
 
@@ -192,7 +206,9 @@ func smooth_xf() -> Transform3D:
 		_xf_cur = global_transform
 	if _xf_prev.origin.distance_to(_xf_cur.origin) > 2.5:
 		return _xf_cur                        # a jump, not a walk: don't slide
-	return _xf_prev.interpolate_with(_xf_cur, Engine.get_physics_interpolation_fraction())
+	var xf := _xf_prev.interpolate_with(_xf_cur, Engine.get_physics_interpolation_fraction())
+	xf.origin.y += _step_vis                  # a step-up is a 1-tick pop; ease the picture (and camera) up it
+	return xf
 
 
 # --- overridables ---
@@ -226,6 +242,7 @@ func add_speed_mod(id: String, mult: float, time: float) -> void:
 func teleport(pos: Vector3) -> void:
 	global_position = pos
 	_prev_pos = pos
+	_step_vis = 0.0
 	teleport_seq += 1
 	_net_have = false
 
@@ -264,7 +281,15 @@ func _update_vault(delta: float) -> void:
 func obstacle_ahead():
 	var mt := m()
 	if mt == null or move_dir.length() < 0.1:
+		_obst_cache = null
 		return null
+	# Scanning every map object each tick for every bot is wasteful: do the full
+	# scan every 4th tick (staggered per bot) and just re-check the last hit between.
+	if (Engine.get_physics_frames() + maxi(slot, 0)) % 4 != 0:
+		if _obst_cache != null and is_instance_valid(_obst_cache) and _obst_cache.blocks_path():
+			return _obst_cache
+		return null
+	_obst_cache = null
 	for o in mt.objects:
 		if not o.blocks_path():
 			continue
@@ -273,6 +298,7 @@ func obstacle_ahead():
 		if d > 1.9 or absf(o.global_position.y - global_position.y) > 1.5:
 			continue
 		if d < 0.4 or Game.flat(move_dir).normalized().dot(to / d) > 0.25:
+			_obst_cache = o
 			return o
 	return null
 
@@ -290,12 +316,9 @@ func _move(delta: float) -> void:
 		velocity.y = -1.0
 	else:
 		velocity.y = maxf(velocity.y - GRAVITY * delta, -40.0)
-	var before := global_position
-	move_and_slide()
 	if was_floor and spd > 0.1 and dir.length_squared() > 0.01:
-		var moved := Game.flat(global_position - before).length()
-		if moved < spd * delta * 0.5:
-			_step_up(dir * maxf(spd * delta, 0.12))
+		_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
+	move_and_slide()
 	if global_position.y < -60.0 and m():
 		teleport(m().spawn_fallback(self))
 	var face := Vector3(look_dir.x, 0.0, look_dir.z)
@@ -308,23 +331,45 @@ func _move(delta: float) -> void:
 
 
 ## Climb stairs and curbs (up to STEP_HEIGHT) that the capsule can't slide over.
-const STEP_HEIGHT := 0.55
+const STEP_HEIGHT := 0.5
 
 
-func _step_up(fwd: Vector3) -> void:
+## Before moving: if this tick's walk runs into a step, lift the body by the
+## step's height (straight up only, no forward shove) so move_and_slide carries
+## on over it at full speed. Runs every tick you walk into something, so stairs
+## are climbed smoothly instead of stop - pop - stop.
+func _step_up(motion: Vector3) -> void:
 	var t := global_transform
-	var up := Vector3.UP * STEP_HEIGHT
-	if test_move(t, up):
-		return
-	var t2 := t.translated(up)
-	if test_move(t2, fwd):
-		return
-	var t3 := t2.translated(fwd)
 	var col := KinematicCollision3D.new()
-	if test_move(t3, Vector3.DOWN * (STEP_HEIGHT + 0.05), col):
-		var land := t3.origin + col.get_travel()
-		if land.y > global_position.y + 0.03 and col.get_normal().y > 0.7:
-			global_position = land
+	if not test_move(t, motion, col):
+		return                                       # nothing in the way
+	if col.get_normal().y > 0.7:
+		return                                       # a walkable slope: move_and_slide handles it
+	var rise := Vector3.UP * STEP_HEIGHT
+	var head := KinematicCollision3D.new()
+	if test_move(t, rise, head):
+		rise = head.get_travel()                     # low ceiling: only as high as fits
+		if rise.y < 0.05:
+			return
+	var dirn := motion.normalized()
+	if test_move(t.translated(rise), dirn * maxf(motion.length(), 0.08)):
+		return                                       # a wall, not a step
+	# Find the top of the step with a ray just past where we touched it. Lift by
+	# that full height: lifting only part way leaves the capsule hanging on the
+	# edge and floor snapping pulls it straight back down.
+	var edge := col.get_position()
+	var probe := Vector3(edge.x, t.origin.y + rise.y + 0.05, edge.z) + dirn * 0.08
+	var ex: Array[RID] = [get_rid()]
+	var q := PhysicsRayQueryParameters3D.create(probe, probe + Vector3.DOWN * (rise.y + 0.1), collision_mask, ex)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
+		return                                       # no floor up there (or too steep)
+	var gain: float = (hit.position as Vector3).y - t.origin.y
+	if gain < 0.02 or gain > rise.y:
+		return
+	global_position.y += gain + 0.01
+	_step_vis = maxf(_step_vis - gain, -0.35)        # picture eases up instead of popping
+	velocity.y = 0.0
 
 
 func _check_stuck(delta: float, dir: Vector3, spd: float) -> void:
@@ -403,11 +448,16 @@ func navigate_to(goal: Vector3, delta: float, arrive := 0.7) -> bool:
 		move_dir = Vector3.ZERO
 		return true
 	_repath_t -= delta
-	if path.is_empty() or _repath_t <= 0.0 or path_goal.distance_to(goal) > 1.0:
+	_path_age += delta
+	# A moving goal (chasing someone) used to trigger a new search every time it
+	# moved 1 m - several a second. Far goals can drift more before it matters.
+	var goal_moved := path_goal.distance_to(goal) > maxf(1.0, Game.hdist(here, goal) * 0.25) and _path_age > 0.3
+	if (path.is_empty() or _repath_t <= 0.0 or goal_moved) and _take_path_budget():
 		path = _inset_corners(m().find_path(here, goal))
 		path_i = mini(1, path.size() - 1)
 		path_goal = goal
-		_repath_t = 0.6 + randf() * 0.4
+		_repath_t = 0.9 + randf() * 0.5
+		_path_age = 0.0
 	if path.size() < 2:
 		move_dir = Game.flat(goal - here).normalized()
 		return false
@@ -418,13 +468,24 @@ func navigate_to(goal: Vector3, delta: float, arrive := 0.7) -> bool:
 	return false
 
 
+func _take_path_budget() -> bool:
+	var f := Engine.get_physics_frames()
+	if f != _path_tick:
+		_path_tick = f
+		_paths_left = PATHS_PER_TICK
+	if _paths_left <= 0:
+		return false        # someone else searched this tick: keep the old path, try next tick
+	_paths_left -= 1
+	return true
+
+
 ## Paths hug corners exactly, which drives a body into the wall there: push
 ## each corner out a little, away from what the path bends around (only where
 ## that's still walkable).
 func _inset_corners(p: PackedVector3Array) -> PackedVector3Array:
 	if p.size() < 3 or m() == null:
 		return p
-	for i in range(1, p.size() - 1):
+	for i in range(1, mini(p.size() - 1, 4)):
 		var din := Game.flat(p[i] - p[i - 1])
 		var dout := Game.flat(p[i + 1] - p[i])
 		if din.length() < 0.05 or dout.length() < 0.05:
@@ -486,6 +547,7 @@ func perk_event(event: String, args := {}) -> void:
 # ---------------------------------------------------------------- visuals
 func build_body(color: Color, radius: float, height: float, model: PackedScene) -> void:
 	body_height = height
+	body_radius = radius
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = radius

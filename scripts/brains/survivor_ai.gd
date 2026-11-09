@@ -19,6 +19,11 @@ var _gen_pick: Node = null
 var _side_job: Node = null      # a chest or totem we're doing on the way
 var _hide_t := 0.0
 var _bad := {}                  # goals we kept getting stuck on -> clock time to try again
+var _los_t := randf() * 0.2     # line of sight to the killer is re-checked a few times a second, not every tick
+var _los_raw := false
+var _side_scan_t := randf() * 0.5
+var _spot_for: Node = null       # the generator / side job the cached spot below belongs to
+var _spot := Vector3.ZERO
 
 
 func m() -> VoidMatch:
@@ -61,7 +66,13 @@ func _decide(delta: float) -> void:
 		me.stop()
 		return
 	var kd := Game.hdist(k.global_position, me.global_position) if k else INF
-	var sees := k != null and kd < 18.0 and m().has_los(me.global_position + Vector3.UP * 1.5, k.global_position + Vector3.UP * 1.6)
+	_los_t -= delta
+	if k == null:
+		_los_raw = false
+	elif _los_t <= 0.0:
+		_los_t = 0.15
+		_los_raw = m().has_los(me.global_position + Vector3.UP * 1.5, k.global_position + Vector3.UP * 1.6)
+	var sees := k != null and kd < 18.0 and _los_raw
 	if sees or kd < 7.0:
 		_last_seen_killer = m().clock
 	threatened = (m().clock - _last_seen_killer) < 3.5 and kd < 22.0 and not k.is_carrying()
@@ -151,15 +162,21 @@ func _repair(delta: float, k: Killer, kd: float) -> void:
 	# a chest (if we carry no chip) or a lit totem close by: do it first
 	if _side_job == null or (_side_job is Chest and _side_job.opened) or (_side_job is Totem and _side_job.cleansed):
 		_side_job = null
-		for o in m().objects:
-			var d := Game.hdist(o.global_position, me.global_position)
-			if (o is Chest and not o.opened and me.item_data == null and d < 9.0) or (o is Totem and not o.cleansed and d < 7.0):
-				_side_job = o
-				break
+		_side_scan_t -= delta
+		if _side_scan_t <= 0.0:                 # looking through every map object each tick is a waste
+			_side_scan_t = 0.5
+			for o in m().objects:
+				var d := Game.hdist(o.global_position, me.global_position)
+				if (o is Chest and not o.opened and me.item_data == null and d < 9.0) or (o is Totem and not o.cleansed and d < 7.0):
+					_side_job = o
+					break
 	if _side_job and kd > 14.0:
 		state = "chest" if _side_job is Chest else "totem"
-		var front: Vector3 = _side_job.global_transform * Vector3(0, 0, -0.85)
-		if me.navigate_to(m().snap_to_nav(front, front), delta, 0.4):
+		if _spot_for != _side_job:                # nav-mesh lookups are slow: once per target, not every tick
+			_spot_for = _side_job
+			var front: Vector3 = _side_job.global_transform * Vector3(0, 0, -0.85)
+			_spot = m().snap_to_nav(front, front)
+		if me.navigate_to(_spot, delta, 0.4):
 			me.stop()
 			me.interact_hint = _side_job
 			me.want_interact = true
@@ -194,9 +211,12 @@ func _repair(delta: float, k: Killer, kd: float) -> void:
 		_gen_pick = null
 		_think_t = 0.0
 		return
-	var sides := [g.global_transform.basis.x * 1.3, -g.global_transform.basis.x * 1.3, g.global_transform.basis.z * 1.15, -g.global_transform.basis.z * 1.15]
-	var side: Vector3 = sides[me.slot % 4]
-	var spot := m().snap_to_nav(g.global_position + side, g.global_position + side)
+	if _spot_for != g:                          # nav-mesh lookups are slow: once per generator, not every tick
+		_spot_for = g
+		var sides := [g.global_transform.basis.x * 1.3, -g.global_transform.basis.x * 1.3, g.global_transform.basis.z * 1.15, -g.global_transform.basis.z * 1.15]
+		var side: Vector3 = sides[maxi(me.slot, 0) % 4]
+		_spot = m().snap_to_nav(g.global_position + side, g.global_position + side)
+	var spot := _spot
 	if g.reach_dist(me.global_position) < 0.6 or me.navigate_to(spot, delta, 0.35):
 		me.stop()
 		me.interact_hint = g
@@ -218,7 +238,7 @@ func _flee(delta: float, k: Killer) -> void:
 				me.want_interact = true
 				return
 	# out of sight with a locker close by: hide
-	if kd > 9.0 and not m().has_los(me.global_position + Vector3.UP * 1.5, k.global_position + Vector3.UP * 1.6):
+	if kd > 9.0 and not _los_raw:
 		var lk = _nearest(m().objects.filter(func(o): return o is Locker and not o.occupied and o.occupant == null))
 		if lk and Game.hdist(lk.global_position, me.global_position) < 6.0:
 			state = "hide"

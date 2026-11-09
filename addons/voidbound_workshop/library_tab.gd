@@ -27,6 +27,9 @@ var _rec_key := ""              # path|prop of the last recorded edit (typing ma
 const BIN := "res://library/.deleted"   # deleted props wait here (hidden from Godot) so they can be undone
 var _pick_dlg: ConfirmationDialog
 var _pick_checks: Array = []
+var _split_on_add := false      # split each added file into its separate models
+var _split_dlg: ConfirmationDialog
+var _split_checks: Array = []
 
 
 func _ready() -> void:
@@ -42,6 +45,9 @@ func _ready() -> void:
 	lv.add_child(WsUI.button("＋ Add models…", _add_files, 0, "Pick one or more model files: they're copied into the library (with their textures)"))
 	lv.add_child(WsUI.button("＋ Add a folder…", _add_folder, 0, "Pick a folder: choose which of the models in it to add"))
 	lv.add_child(WsUI.label("Or drag model files / folders from your file manager onto this tab. They go into the category picked below; with \"Everything\" picked, each one gets a best guess from its folder and file name.", 11, WsUI.C_DIM))
+	var sc := WsUI.check("Split files of several models into separate props", _split_on_add, func(on): _split_on_add = on)
+	sc.tooltip_text = "For packs (a whole set of furniture or rocks in one file): each model in it becomes its own prop.\nLeave off for single models built from several pieces (a chair whose legs are separate objects)."
+	lv.add_child(sc)
 	lv.add_child(HSeparator.new())
 	lv.add_child(WsUI.label("CATEGORIES", 13, WsUI.C_GOLD))
 	_cats = WsUI.vbox(2)
@@ -354,6 +360,8 @@ func _import(paths: PackedStringArray) -> void:
 	var ok := 0
 	var dups := 0
 	var scaled := 0
+	var split_files := 0
+	var split_parts := 0
 	var errors := []
 	var last := ""
 	for i in paths.size():
@@ -367,6 +375,13 @@ func _import(paths: PackedStringArray) -> void:
 				if r.get("scaled", false):
 					scaled += 1
 			last = r.path
+			if _split_on_add and not r.get("dup", false) and PropLib.part_names(r.path).size() >= 2:
+				ws.status("Splitting %s into separate props…" % paths[i].get_file())
+				var sr: Dictionary = await PropLib.split(r.path)
+				if sr.ok:
+					split_files += 1
+					split_parts += sr.made.size()
+					last = sr.made[0]
 		else:
 			errors.append(r.error)
 	_busy = false
@@ -376,6 +391,8 @@ func _import(paths: PackedStringArray) -> void:
 	if last != "":
 		_open(last)
 	var notes := ""
+	if split_files > 0:
+		notes += "  Split %d file%s into %d separate props." % [split_files, "" if split_files == 1 else "s", split_parts]
 	if dups > 0:
 		notes += "  %d already in the library." % dups
 	if scaled > 0:
@@ -464,6 +481,7 @@ func _bulk_form(paths: PackedStringArray) -> void:
 	bh.add_child(WsUI.button("★ Star all", _bulk_set.bind(true, paths, "favorite")))
 	bh.add_child(WsUI.button("Unstar all", _bulk_set.bind(false, paths, "favorite")))
 	bh.add_child(WsUI.button("Remake pictures", _remake_thumbs.bind(paths)))
+	bh.add_child(WsUI.button("Find textures", _find_textures.bind(paths), 0, "Put loose texture files on each model's materials, matched by name"))
 	bh.add_child(WsUI.button("Delete all…", _ask_delete_many.bind(paths)))
 	_form.add_child(bh)
 
@@ -614,6 +632,11 @@ func _build_form() -> void:
 		_form.add_child(src)
 	var bh := HFlowContainer.new()
 	bh.add_child(WsUI.button("Place in level", _place, 0, "Open the level editor's DECORATE mode with this prop picked"))
+	bh.add_child(WsUI.button("Find textures", _find_textures.bind(PackedStringArray([_cur_path])), 0, "Put loose texture files (albedo, normal, roughness, metallic, AO, height, emission) on the model's materials, matched by name"))
+	if r.part_of == "":
+		bh.add_child(WsUI.button("Split into separate props…", _ask_split, 0, "This file holds several models (a pack)? Make each one its own prop"))
+	elif FileAccess.file_exists(r.part_of):
+		bh.add_child(WsUI.button("Show the whole file again", _unhide_pack.bind(r.part_of), 0, "Put the file this prop was split from back in the lists (as one prop)"))
 	bh.add_child(WsUI.button("Remake picture", _remake_thumbs.bind(PackedStringArray([_cur_path]))))
 	bh.add_child(WsUI.button("Show files", _show_files))
 	bh.add_child(WsUI.button("Delete…", _ask_delete.bind(_cur_path)))
@@ -730,3 +753,113 @@ func _do_delete(_picked: PackedStringArray, dir: String) -> void:
 	_fill_cats()
 	_fill_list()
 	ws.status("Deleted %s (Ctrl+Z brings it back)." % dir.get_file())
+
+
+# ---------------------------------------------------------------- splitting packs
+func _ask_split() -> void:
+	if _cur == null or _busy:
+		return
+	var names := PropLib.part_names(_cur_path)
+	if names.is_empty():
+		ws.status("%s is one model (or a rigged character), so there's nothing to split." % _cur.display_name, true)
+		return
+	if _split_dlg:
+		_split_dlg.queue_free()
+	_split_dlg = ConfirmationDialog.new()
+	_split_dlg.title = "Split %s" % _cur.display_name
+	_split_dlg.ok_button_text = "Split"
+	var v := WsUI.vbox(3)
+	v.add_child(WsUI.label("This file holds %d models. Each one ticked becomes its own prop (with its own picture and size); the whole file is then hidden from the lists. Untick pieces that aren't models of their own." % names.size(), 12, WsUI.C_DIM))
+	var head := WsUI.hbox(4)
+	head.add_child(WsUI.button("All", _tick_split.bind(true)))
+	head.add_child(WsUI.button("None", _tick_split.bind(false)))
+	v.add_child(head)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = WsUI.v2(Vector2(420, mini(360, 30 * names.size() + 10)))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var inner := WsUI.vbox(2)
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(inner)
+	v.add_child(sc)
+	_split_checks.clear()
+	for n in names:
+		var cb := CheckBox.new()
+		cb.text = n
+		cb.button_pressed = true
+		cb.clip_text = true
+		cb.set_meta("part", n)
+		inner.add_child(cb)
+		_split_checks.append(cb)
+	_split_dlg.add_child(v)
+	_split_dlg.confirmed.connect(_do_split.bind(_cur_path))
+	WsUI.popup(self, _split_dlg, 460)
+
+
+func _tick_split(on: bool) -> void:
+	for c in _split_checks:
+		(c as CheckBox).button_pressed = on
+
+
+func _do_split(card: String) -> void:
+	var only := PackedStringArray()
+	for c in _split_checks:
+		if (c as CheckBox).button_pressed:
+			only.append(str((c as CheckBox).get_meta("part")))
+	if only.is_empty():
+		return
+	_busy = true
+	ws.status("Splitting into %d props…" % only.size())
+	var r: Dictionary = await PropLib.split(card, only)
+	_busy = false
+	EditorInterface.get_resource_filesystem().scan()
+	_fill_cats()
+	_fill_list()
+	if not r.ok:
+		ws.status(r.error, true)
+		return
+	_push("split " + card.get_base_dir().get_file(), _undo_split.bind(card, r.made))
+	_open(r.made[0])
+	ws.status("Split into %d separate props (Ctrl+Z puts it back as one)." % r.made.size())
+
+
+## Undo a split: the parts go to the deleted props, the whole file shows again.
+func _undo_split(card: String, made: PackedStringArray) -> void:
+	for p in made:
+		_bin(p.get_base_dir())
+	PropLib.unhide_pack(card)
+
+
+func _unhide_pack(card: String) -> void:
+	if PropLib.unhide_pack(card):
+		_fill_cats()
+		_fill_list()
+		ws.status("The whole file is back in the lists (its separate props stay too).")
+
+
+# ---------------------------------------------------------------- textures
+func _find_textures(paths: PackedStringArray) -> void:
+	if _busy:
+		return
+	_busy = true
+	var done := 0
+	var surfaces := 0
+	var last_err := ""
+	for i in paths.size():
+		ws.status("Finding textures %d / %d…" % [i + 1, paths.size()])
+		var r: Dictionary = await PropLib.apply_textures(paths[i])
+		if r.ok:
+			done += 1
+			surfaces += int(r.filled)
+		else:
+			last_err = r.error
+	_busy = false
+	EditorInterface.get_resource_filesystem().scan()
+	_fill_list()
+	if _cur_path != "" and FileAccess.file_exists(_cur_path):
+		_open(_cur_path)
+	if done == 0:
+		ws.status(last_err, true)
+	elif paths.size() == 1:
+		ws.status("Put textures on %d material%s." % [surfaces, "" if surfaces == 1 else "s"])
+	else:
+		ws.status("Textured %d of %d props (%d materials).%s" % [done, paths.size(), surfaces, ("  Last problem: " + last_err) if last_err != "" else ""])

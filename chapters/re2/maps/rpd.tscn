@@ -173,4 +173,8 @@ gizmo_extents = 1.0
 transform = Transform3D(0.0002871845, 0, 1, 0, 1, 0, -1, 0, 0.0002871845, 9.697652, 11.045711, 14.5)
 gizmo_extents = 1.0
 
+[node name="Pallet1" type="Marker3D" parent="Markers" unique_id=1825314698 groups=["spot_pallet"]]
+transform = Transform3D(-0.018924914, 0, 0.9998209, 0, 1, 0, -0.9998209, 0, -0.018924914, 1.6723171, 3.2109993, 1)
+gizmo_extents = 1.0
+
 [node name="NavEdits" type="Node3D" parent="." unique_id=1263064933]

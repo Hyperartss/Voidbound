@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://d2d8wtrgj4lk4"]
+
+[ext_resource type="PackedScene" uid="uid://lc1lyr5wilgl" path="res://library/props/Items/citypropscollection/parts/trashcanlarge/trashcanlarge.scn" id="1_wplap"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_xi60p"]
+[ext_resource type="Texture2D" uid="uid://dfy4qrl0gv5ey" path="res://library/props/Items/citypropscollection/parts/trashcanlarge/trashcanlarge_thumb.png" id="3_xi60p"]
+
+[resource]
+script = ExtResource("2_xi60p")
+id = "citypropscollection_trashcanlarge"
+display_name = "TrashCanLarge"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "trashcanlarge")
+scene = ExtResource("1_wplap")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › TrashCanLarge"
+thumbnail = ExtResource("3_xi60p")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

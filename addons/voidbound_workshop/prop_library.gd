@@ -102,7 +102,7 @@ static func duplicate_of(src: String) -> String:
 	var md5 := FileAccess.get_md5(src)
 	if md5 == "":
 		return ""
-	for p in all():
+	for p in all(true):
 		if (p.res as PropData).source_md5 == md5:
 			return p.path
 	return ""
@@ -118,10 +118,13 @@ static func categories() -> PackedStringArray:
 	return out
 
 
-## Every prop: [{path, res}], by category then name.
-static func all() -> Array:
+## Every prop: [{path, res}], by category then name. Files that were split into
+## separate props are left out unless `include_hidden`.
+static func all(include_hidden := false) -> Array:
 	var out := []
 	_scan(ROOT, out, 0)
+	if not include_hidden:
+		out = out.filter(func(p): return not (p.res as PropData).pack_hidden)
 	out.sort_custom(func(a, b): return (a.res.category + "\n" + a.res.display_name.to_lower()) < (b.res.category + "\n" + b.res.display_name.to_lower()))
 	return out
 
@@ -225,8 +228,430 @@ static func add(src: String, category: String) -> Dictionary:
 	pd.scale = guess_scale(ps)
 	if Lib.save(pd, card) != OK:
 		return {"ok": false, "error": "Couldn't save %s" % card}
+	var tr: Dictionary = await apply_textures(card, false)   # loose texture files -> its materials
 	await make_thumbnail(get_maker(), card)
+	if tr.ok:
+		return {"ok": true, "path": card, "error": "", "scaled": pd.scale != 1.0, "textured": tr.filled}
 	return {"ok": true, "path": card, "error": "", "scaled": pd.scale != 1.0}
+
+
+# ---------------------------------------------------------------- splitting packs
+## The separate models inside a file, for splitting it into one prop each.
+## Wrapper nodes ("RootNode", "Sketchfab_model", one group around everything)
+## are looked through. Returns [] when the file is one piece, or rigged (a
+## skeleton: splitting a character would break it).
+static func parts_of(root: Node) -> Array:
+	if not root.find_children("*", "Skeleton3D", true, false).is_empty():
+		return []
+	var n := root
+	while true:
+		var kids := n.get_children().filter(func(c): return c is Node3D and _has_mesh(c))
+		if kids.size() == 1 and not (kids[0] is MeshInstance3D):
+			n = kids[0]
+			continue
+		return kids if kids.size() >= 2 else []
+	return []
+
+
+static func _has_mesh(n: Node) -> bool:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		return true
+	for c in n.get_children():
+		if _has_mesh(c):
+			return true
+	return false
+
+
+## Names of the parts a prop would split into ([] = can't be split).
+static func part_names(card: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var pd = load(card)
+	if not (pd is PropData) or pd.scene == null:
+		return out
+	var root: Node = pd.scene.instantiate()
+	for p in parts_of(root):
+		out.append(str(p.name))
+	root.free()
+	return out
+
+
+## Split a prop made from a file of several models into one prop per model
+## (only the parts named in `only`, or all of them). Each part gets its own
+## folder under the file's folder, its own picture, and the file's settings.
+## The original prop is hidden afterwards. Returns {"ok", "made": [cards], "error"}.
+static func split(card: String, only: PackedStringArray = PackedStringArray()) -> Dictionary:
+	var pd = load(card)
+	if not (pd is PropData) or pd.scene == null:
+		return {"ok": false, "made": [], "error": "Couldn't load %s." % card}
+	var root := pd.scene.instantiate() as Node3D
+	if root == null:
+		return {"ok": false, "made": [], "error": "%s isn't a 3D model." % pd.display_name}
+	var parts := parts_of(root)
+	if parts.is_empty():
+		root.free()
+		return {"ok": false, "made": [], "error": "%s is one piece (or rigged with a skeleton), so there's nothing to split." % pd.display_name}
+	var made := PackedStringArray()
+	var used := {}
+	var base_dir: String = card.get_base_dir().path_join("parts")
+	for part in parts:
+		if not only.is_empty() and not only.has(str(part.name)):
+			continue
+		var pname := slug(str(part.name))
+		var n := 2
+		var unique := pname
+		while used.has(unique):
+			unique = "%s_%d" % [pname, n]
+			n += 1
+		used[unique] = true
+		# a scene with just this part, its wrappers' turn and scale kept, standing
+		# on the floor at the middle (packs lay their models out side by side)
+		var holder := Node3D.new()
+		holder.name = unique
+		var copy := part.duplicate() as Node3D
+		holder.add_child(copy)
+		copy.transform = _xf_in(root, part)
+		_own(copy, holder)
+		var box := Lib.measure(holder, false)
+		if box.size == Vector3.ZERO:
+			holder.free()
+			continue
+		var mid := box.get_center()
+		copy.transform = Transform3D(Basis(), -Vector3(mid.x, box.position.y, mid.z)) * copy.transform
+		var ps := PackedScene.new()
+		var err := ps.pack(holder)
+		holder.free()
+		if err != OK:
+			continue
+		var pdir := base_dir.path_join(unique)
+		var scn := pdir.path_join(unique + ".scn")
+		if Lib.save(ps, scn) != OK:
+			continue
+		var np := PropData.new()
+		np.id = "%s_%s" % [pd.id, unique]
+		np.display_name = str(part.name).replace("_", " ").strip_edges()
+		var guess := guess_category(unique)
+		np.category = guess if (pd.category == "Misc" and guess != "") else pd.category
+		np.scene = load(scn)
+		np.source_file = "%s › %s" % [pd.source_file, part.name]
+		np.part_of = card
+		var tags: PackedStringArray = pd.tags.duplicate()
+		for w in guess_tags(unique):
+			if not tags.has(w):
+				tags.append(w)
+		np.tags = tags
+		np.scale = pd.scale
+		np.collision = pd.collision
+		np.random_yaw = pd.random_yaw
+		np.scale_jitter = pd.scale_jitter
+		np.sink = pd.sink
+		np.align_to_floor = pd.align_to_floor
+		var npath := pdir.path_join(unique + ".tres")
+		if Lib.save(np, npath) != OK:
+			continue
+		await make_thumbnail(get_maker(), npath)
+		made.append(npath)
+	root.free()
+	if made.is_empty():
+		return {"ok": false, "made": [], "error": "Couldn't make any parts out of %s." % pd.display_name}
+	pd.pack_hidden = true
+	Lib.save(pd, card)
+	return {"ok": true, "made": made, "error": ""}
+
+
+## `n`'s transform in `root`'s space (the wrappers above it included).
+static func _xf_in(root: Node, n: Node3D) -> Transform3D:
+	var xf := n.transform
+	var p := n.get_parent()
+	while p != null and p != root:
+		if p is Node3D:
+			xf = (p as Node3D).transform * xf
+		p = p.get_parent()
+	return root.transform * xf if root is Node3D else xf
+
+
+static func _own(n: Node, owner: Node) -> void:
+	n.owner = owner
+	for c in n.get_children():
+		_own(c, owner)
+
+
+## Bring back a split file (show the whole file in the lists again).
+static func unhide_pack(card: String) -> bool:
+	var pd = load(card)
+	if not (pd is PropData):
+		return false
+	pd.pack_hidden = false
+	return Lib.save(pd, card) == OK
+
+
+# ---------------------------------------------------------------- loose textures
+## Packs often ship their textures as loose files (Chair_Albedo.png,
+## Chair_Normal.png, Chair_Height.png ...) that the model file doesn't point at,
+## so the model comes in grey. These words at the end of a texture's name say
+## which slot of the material it goes in.
+const CHANNELS := {
+	"albedo": ["albedo", "basecolor", "basecolour", "diffuse", "diff", "color", "colour", "col", "alb", "d", "albedotransparency", "basemap"],
+	"normal": ["normal", "normals", "normalmap", "nrm", "nor", "norm", "normalgl", "normaldx", "nrml", "n"],
+	"roughness": ["roughness", "rough", "rgh", "r"],
+	"metallic": ["metallic", "metalness", "metal", "met", "m"],
+	"ao": ["ao", "ambientocclusion", "occlusion", "occ", "ambient"],
+	"height": ["height", "heightmap", "displacement", "displace", "disp", "bump", "bumpmap", "parallax", "h"],
+	"emission": ["emission", "emissive", "emit", "glow", "e"],
+	"orm": ["orm", "arm", "occlusionroughnessmetallic"],
+}
+## Name bits that don't help match a texture to a material.
+const NAME_NOISE := ["t", "tx", "tex", "texture", "m", "mat", "mi", "material", "mtl", "sm", "mesh", "lod0"]
+
+
+## Copy texture files that sit near the original model but weren't copied with
+## it: images beside it, in texture folders beside it, and in texture folders
+## one level up (pack/FBX/chair.fbx + pack/Textures/*.png). They go in <dir>/textures.
+static func gather_textures(src: String, dir: String) -> int:
+	if src == "" or not FileAccess.file_exists(src):
+		return 0
+	var here := src.get_base_dir()
+	var found := PackedStringArray()
+	_images_in(here, "", found, 0)
+	var up := here.get_base_dir()
+	if up != here:
+		var d := DirAccess.open(up)
+		if d:
+			for sub in d.get_directories():
+				if TEX_DIRS.has(sub.to_lower()):
+					_images_in(up.path_join(sub), "", found, 1)
+	var n := 0
+	for f in found:
+		if f.get_extension().to_lower() in ["mtl", "bin"]:
+			continue
+		var to := ProjectSettings.globalize_path(dir.path_join("textures").path_join(f.get_file()))
+		if FileAccess.file_exists(to) or _has_image_named(dir, f.get_file()):
+			continue
+		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
+		if DirAccess.copy_absolute(f, to) == OK:
+			n += 1
+	return n
+
+
+static func _has_image_named(dir: String, file: String) -> bool:
+	var all := PackedStringArray()
+	_images_under(dir, all, 0)
+	for p in all:
+		if p.get_file() == file:
+			return true
+	return false
+
+
+## Every image under a prop's folder (not its thumbnails, not split parts).
+static func _images_under(dir: String, out: PackedStringArray, depth: int) -> void:
+	var d := DirAccess.open(dir)
+	if d == null or depth > 4:
+		return
+	for f in d.get_files():
+		if IMAGES.has(f.get_extension().to_lower()) and not f.ends_with("_thumb.png"):
+			out.append(dir.path_join(f))
+	for sub in d.get_directories():
+		if sub != "parts" and not sub.begins_with("."):
+			_images_under(dir.path_join(sub), out, depth + 1)
+
+
+static func _tokens(s: String) -> PackedStringArray:
+	var clean := ""
+	for ch in s.to_lower():
+		clean += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else " "
+	var t := clean.split(" ", false)
+	# drop resolution / numbering bits at the end ("_2k", "_4096", "_01")
+	while t.size() > 1 and (t[t.size() - 1].is_valid_int() or (t[t.size() - 1].ends_with("k") and t[t.size() - 1].trim_suffix("k").is_valid_int())):
+		t.remove_at(t.size() - 1)
+	return t
+
+
+static func _key(tokens: PackedStringArray) -> String:
+	var out := ""
+	for w in tokens:
+		if not NAME_NOISE.has(w):
+			out += w
+	return out
+
+
+## Texture files grouped into sets: {set name: {channel: path}}.
+static func texture_sets(files: PackedStringArray) -> Dictionary:
+	var sets := {}
+	for f in files:
+		var t := _tokens(f.get_file().get_basename())
+		if t.is_empty() or Array(t).any(func(w): return w in ["preview", "thumbnail", "thumb", "screenshot", "render", "icon", "cover"]):
+			continue
+		var channel := ""
+		var cut := 0
+		for k in [3, 2, 1]:
+			if t.size() < k:
+				continue
+			var tail := "".join(t.slice(t.size() - k))
+			for c in CHANNELS:
+				if (CHANNELS[c] as Array).has(tail) and (tail.length() > 1 or t.size() > k):
+					channel = c
+					cut = k
+					break
+			if channel != "":
+				break
+		if channel == "":
+			channel = "albedo"                  # "chair.png": a plain picture is the colour
+		var setname := _key(t.slice(0, t.size() - cut))
+		if not sets.has(setname):
+			sets[setname] = {}
+		if not (sets[setname] as Dictionary).has(channel):
+			sets[setname][channel] = f
+		if cut > 0:
+			sets[setname]["_tagged"] = true
+	return sets
+
+
+## The texture set that goes with a material (by its name, the mesh's name,
+## the model's name), or {} if none fits. One set only = it fits everything.
+static func _pick_set(sets: Dictionary, names: Array) -> Dictionary:
+	if sets.size() == 1:
+		var only: Dictionary = sets.values()[0]
+		if only.has("_tagged"):             # one named set (Wood_Albedo, Wood_Normal ...): it's for everything
+			return only
+	for n in names:
+		var k := _key(_tokens(str(n)))
+		if k.length() < 2:
+			continue
+		if sets.has(k):
+			return sets[k]
+	for n in names:
+		var k := _key(_tokens(str(n)))
+		if k.length() < 3:
+			continue
+		var best := ""
+		for s in sets:
+			if s.length() >= 3 and (k.contains(s) or (s as String).contains(k)) and (s as String).length() > best.length():
+				best = s
+		if best != "":
+			return sets[best]
+	return {}
+
+
+## Put a texture set into a material's empty slots. True if anything changed.
+static func _fill(m: StandardMaterial3D, ts: Dictionary) -> bool:
+	var changed := false
+	var tex := func(c: String) -> Texture2D:
+		return load(ts[c]) as Texture2D if ts.has(c) else null
+	var a: Texture2D = tex.call("albedo")
+	if a and m.albedo_texture == null:
+		m.albedo_texture = a
+		m.albedo_color = Color.WHITE
+		changed = true
+	var nm: Texture2D = tex.call("normal")
+	if nm and m.normal_texture == null:
+		m.normal_enabled = true
+		m.normal_texture = nm
+		changed = true
+	var orm: Texture2D = tex.call("orm")
+	var r: Texture2D = tex.call("roughness")
+	if r == null and orm:
+		r = orm
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	if r and m.roughness_texture == null:
+		m.roughness_texture = r
+		m.roughness = 1.0
+		changed = true
+	var mt: Texture2D = tex.call("metallic")
+	if mt == null and orm:
+		mt = orm
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	if mt and m.metallic_texture == null:
+		m.metallic_texture = mt
+		m.metallic = 1.0
+		changed = true
+	var ao: Texture2D = tex.call("ao")
+	if ao == null and orm:
+		ao = orm
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	if ao and m.ao_texture == null:
+		m.ao_enabled = true
+		m.ao_texture = ao
+		changed = true
+	var h: Texture2D = tex.call("height")
+	if h and m.heightmap_texture == null:
+		m.heightmap_enabled = true
+		m.heightmap_texture = h
+		m.heightmap_scale = 1.5
+		changed = true
+	var e: Texture2D = tex.call("emission")
+	if e and m.emission_texture == null:
+		m.emission_enabled = true
+		m.emission = Color.WHITE
+		m.emission_texture = e
+		changed = true
+	return changed
+
+
+## Find the loose textures that belong to a prop's model and put them on its
+## materials (only slots that are empty). The textured model is saved as a scene
+## beside the prop. Returns {"ok", "filled": surfaces changed, "error"}.
+static func apply_textures(card: String, thumb := true) -> Dictionary:
+	var pd = load(card)
+	if not (pd is PropData) or pd.scene == null:
+		return {"ok": false, "filled": 0, "error": "Couldn't load %s." % card}
+	var home: String = card.get_base_dir()
+	var src: String = pd.source_file
+	if pd.part_of != "" and FileAccess.file_exists(pd.part_of):
+		home = (pd.part_of as String).get_base_dir()     # parts use the file's textures
+		var pack = load(pd.part_of)
+		if pack is PropData:
+			src = pack.source_file
+	gather_textures(src, home)
+	var files := PackedStringArray()
+	_images_under(home, files, 0)
+	if files.is_empty():
+		return {"ok": false, "filled": 0, "error": "No texture files next to %s (or in a Textures folder beside it or one level up). Add the images to %s and try again." % [pd.display_name, home]}
+	if not await Lib.wait_for_import(files):
+		return {"ok": false, "filled": 0, "error": "The texture files didn't import."}
+	var sets := texture_sets(files)
+	var root := pd.scene.instantiate() as Node3D
+	if root == null:
+		return {"ok": false, "filled": 0, "error": "%s isn't a 3D model." % pd.display_name}
+	var meshes: Array = root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		meshes.append(root)
+	var filled := 0
+	for mi in meshes:
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var mat: Material = (mi as MeshInstance3D).get_surface_override_material(i)
+			if mat == null:
+				mat = mesh.surface_get_material(i)
+			var ts := _pick_set(sets, [mat.resource_name if mat else "", mi.name, pd.display_name, src.get_file().get_basename()])
+			if ts.is_empty():
+				continue
+			var m: StandardMaterial3D = (mat.duplicate() as StandardMaterial3D) if mat is StandardMaterial3D else StandardMaterial3D.new()
+			if mat and not (mat is StandardMaterial3D):
+				continue                            # a custom shader: leave it alone
+			if _fill(m, ts):
+				(mi as MeshInstance3D).set_surface_override_material(i, m)
+				filled += 1
+	if filled == 0:
+		root.free()
+		return {"ok": false, "filled": 0, "error": "%s's materials already have their textures, or none of the %d texture files matched its material names." % [pd.display_name, files.size()]}
+	root.scene_file_path = ""                       # save it whole, not as a copy of the file
+	for c in root.get_children():
+		_own(c, root)
+	var ps := PackedScene.new()
+	if ps.pack(root) != OK:
+		root.free()
+		return {"ok": false, "filled": 0, "error": "Couldn't save the textured model."}
+	root.free()
+	var old_path: String = pd.scene.resource_path
+	var out := old_path if (old_path.get_extension() == "scn" and old_path.begins_with(card.get_base_dir())) else card.get_base_dir().path_join(str(pd.id) + "_textured.scn")
+	if Lib.save(ps, out) != OK:
+		return {"ok": false, "filled": 0, "error": "Couldn't save %s." % out}
+	pd.scene = load(out)
+	Lib.save(pd, card)
+	if thumb:
+		await make_thumbnail(get_maker(), card)
+	return {"ok": true, "filled": filled, "error": ""}
 
 
 ## Models from other tools often come in centimetres (or worse): if it would be
@@ -286,12 +711,19 @@ static func _copy_companions(src: String, dir: String) -> void:
 							files.append(here.path_join(parts[parts.size() - 1].replace("\\", "/")))
 	else:
 		_images_in(here, "", files, 0)
+		var up := here.get_base_dir()
+		if up != here:
+			var ud := DirAccess.open(up)
+			if ud:
+				for sub in ud.get_directories():
+					if TEX_DIRS.has(sub.to_lower()):
+						_images_in(up.path_join(sub), "", files, 1)
 	var count := 0
 	var bytes := 0
 	for f in files:
 		if count >= MAX_COPY_FILES or bytes >= MAX_COPY_BYTES or not FileAccess.file_exists(f):
 			continue
-		var rel := f.trim_prefix(here + "/")
+		var rel := f.trim_prefix(here + "/") if f.begins_with(here + "/") else "textures/" + f.get_file()
 		var to := ProjectSettings.globalize_path(dir.path_join(rel))
 		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
 		if not FileAccess.file_exists(to) and DirAccess.copy_absolute(f, to) == OK:

@@ -34,3 +34,8 @@ extends Resource
 @export var thumbnail: Texture2D
 ## Fingerprint of the original file, so the same model isn't added twice.
 @export var source_md5 := ""
+## Made by splitting a file of several models: the card of the file it came from.
+@export var part_of := ""
+## A file of several models that has been split into separate props: it stays
+## on disk (its parts use its textures) but is hidden from the lists.
+@export var pack_hidden := false
