@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkinData" format=3 uid="uid://mowsh2tpse06"]
+
+[ext_resource type="PackedScene" uid="uid://c5hktcjiugndp" path="res://chapters/re2/characters/mrx/suites/tyrant_98/model/tyrant_98_model.tscn" id="1_jtasf"]
+[ext_resource type="Script" uid="uid://cusod5u4ldi85" path="res://scripts/data/skin_data.gd" id="2_laygl"]
+
+[resource]
+script = ExtResource("2_laygl")
+id = "tyrant_98"
+display_name = "Tyrant 98'"
+description = "Prime timeline Mr. X's first appearence."
+character_id = "mrx"
+suit = "♠"
+body_color = Color(0.6, 0.6, 0.6509804, 1)
+model_scene = ExtResource("1_jtasf")
+bloodpoint_cost = 0
+is_free = true
