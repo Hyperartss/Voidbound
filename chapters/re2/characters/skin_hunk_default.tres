@@ -1,12 +1,16 @@
-[gd_resource type="Resource" script_class="SkinData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SkinData" format=3 uid="uid://pwi8esw6w5uu"]
 
-[ext_resource type="Script" path="res://scripts/data/skin_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://cusod5u4ldi85" path="res://scripts/data/skin_data.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://ccgnia28ex1ic" path="res://chapters/re2/art/hunk_card.png" id="1_pca8j"]
 
 [resource]
 script = ExtResource("1")
 id = "hunk_default"
 display_name = "Default"
+description = "Remake Timeline Hunk's first appearence."
 character_id = "hunk"
 is_default = true
-is_free = true
+body_color = Color(0.6, 0.6, 0.6509804, 1)
+card_face = ExtResource("1_pca8j")
 bloodpoint_cost = 0
+is_free = true

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dwdy25huq6w4h"]
+
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_jnxq1"]
+
+[resource]
+script = ExtResource("2_jnxq1")
+id = "citypropscollection_firehydrant"
+display_name = "FireHydrant"
+category = "Furniture"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "firehydrant")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › FireHydrant"
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

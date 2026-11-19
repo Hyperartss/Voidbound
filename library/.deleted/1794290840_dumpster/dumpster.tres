@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bgefkjuxfjn76"]
+
+[ext_resource type="PackedScene" uid="uid://dptup4r35wacj" path="res://library/props/Furniture/dumpster/dumpster.scn" id="1_oii6d"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_yqnh4"]
+[ext_resource type="Texture2D" uid="uid://ocdo5somluyq" path="res://library/props/Furniture/dumpster/dumpster_thumb.png" id="3_yqnh4"]
+
+[resource]
+script = ExtResource("2_yqnh4")
+id = "citypropscollection_dumpster"
+display_name = "Dumpster"
+category = "Furniture"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "dumpster")
+scene = ExtResource("1_oii6d")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › Dumpster"
+thumbnail = ExtResource("3_yqnh4")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

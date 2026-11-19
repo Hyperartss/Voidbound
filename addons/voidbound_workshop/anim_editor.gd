@@ -504,8 +504,8 @@ func _open_model_file(path: String) -> void:
 	if not imported:
 		_status("%s is still importing; try again in a moment." % res.get_file(), true)
 		return
-	var src = load(res)
-	if not (src is PackedScene):
+	var src := Lib.model_scene(res)
+	if src == null:
 		_status("%s isn't a model." % res.get_file(), true)
 		return
 	_char = null
@@ -809,7 +809,7 @@ func _import_from_rig() -> void:
 
 
 func _import_from_file() -> void:
-	WsUI.pick_file(self, "model", _import_file_chosen, "A model file with animations (.glb .gltf .fbx)")
+	WsUI.pick_file(self, "model", _import_file_chosen, "A model file with animations (.glb .gltf .fbx .blend .dae)")
 
 
 func _import_file_chosen(path: String) -> void:
@@ -822,8 +822,8 @@ func _import_file_chosen(path: String) -> void:
 	if not imported:
 		_status("%s is still importing; try again in a moment." % res.get_file(), true)
 		return
-	var ps = load(res)
-	if not (ps is PackedScene):
+	var ps := Lib.model_scene(res)
+	if ps == null:
 		_status("Could not read %s" % res.get_file(), true)
 		return
 	var tmp := CharacterRig.new()

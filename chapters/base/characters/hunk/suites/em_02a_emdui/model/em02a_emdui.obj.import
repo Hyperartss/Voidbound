@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ck5dy0julf4ur"
+path="res://.godot/imported/em02a_emdui.obj-1513432d154c7c0ab74a6764c4ac80ab.mesh"
+
+[deps]
+
+files=["res://.godot/imported/em02a_emdui.obj-1513432d154c7c0ab74a6764c4ac80ab.mesh"]
+
+source_file="res://chapters/base/characters/hunk/suites/em_02a_emdui/model/em02a_emdui.obj"
+dest_files=["res://.godot/imported/em02a_emdui.obj-1513432d154c7c0ab74a6764c4ac80ab.mesh", "res://.godot/imported/em02a_emdui.obj-1513432d154c7c0ab74a6764c4ac80ab.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

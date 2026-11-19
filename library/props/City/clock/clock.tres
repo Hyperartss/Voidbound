@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://b2fhb2gwpcc4b"]
+
+[ext_resource type="PackedScene" uid="uid://i4sg304k74a0" path="res://library/props/City/clock/clock.scn" id="1_rgx2h"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_pwkxa"]
+[ext_resource type="Texture2D" uid="uid://dr7npln5fehgi" path="res://library/props/City/clock/clock_thumb.png" id="3_pwkxa"]
+
+[resource]
+script = ExtResource("2_pwkxa")
+id = "city_props_pack_vol_2_clock"
+display_name = "clock"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "clock")
+scene = ExtResource("1_rgx2h")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › clock"
+thumbnail = ExtResource("3_pwkxa")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

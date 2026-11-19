@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cavy6lyk37ntc"]
+
+[ext_resource type="PackedScene" uid="uid://byy7e1t5gfd1l" path="res://library/props/Items/city_props_pack_vol_2/parts/manhole_cover3/manhole_cover3.scn" id="1_nuadr"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_xp1vw"]
+[ext_resource type="Texture2D" uid="uid://dharulypda7aq" path="res://library/props/Items/city_props_pack_vol_2/parts/manhole_cover3/manhole_cover3_thumb.png" id="3_xp1vw"]
+
+[resource]
+script = ExtResource("2_xp1vw")
+id = "city_props_pack_vol_2_manhole_cover3"
+display_name = "manhole cover3"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "manhole", "cover3")
+scene = ExtResource("1_nuadr")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › manhole_cover3"
+thumbnail = ExtResource("3_xp1vw")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

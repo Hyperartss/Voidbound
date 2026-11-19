@@ -12,6 +12,9 @@ extends Node3D
 
 var index := 0
 var _body: StaticBody3D
+## The model and animations from the Workshop's OBJECTS tab (null = built-in look).
+var look: ObjectLook = null
+var _builtin := []        # the built-in look's meshes (hidden when there's a model)
 
 
 func m():
@@ -36,6 +39,17 @@ func finish(_actor, _kind: String) -> void:
 ## True when it stands in the way (bots vault it or break it instead of walking into it).
 func blocks_path() -> bool:
 	return false
+
+
+## Half the width of the gap a pallet / window is passed through (local X).
+func pass_half_width() -> float:
+	return 0.0
+
+
+## Bots: where to stand to use this, in its own frame (best first). They try the
+## ones that are open floor and walk the last bit straight at it.
+func approach_points() -> Array:
+	return [Vector3(0, 0, -0.85), Vector3(0, 0, 0.85), Vector3(0.9, 0, 0), Vector3(-0.9, 0, 0)]
 
 
 func snap_state() -> int:
@@ -74,7 +88,14 @@ func add_box(size: Vector3, pos: Vector3, color: Color, parent: Node3D = null, r
 	mi.position = pos
 	mi.material_override = Game.make_mat(color, 0.0, rough)
 	(parent if parent else self).add_child(mi)
+	_builtin.append(mi)
 	return mi
+
+
+## Swap in the model made for this kind in the Workshop, if there is one.
+## Call at the end of _ready, once the built-in look is built.
+func use_style(kind: String) -> void:
+	look = ObjectLook.attach(self, kind, _builtin)
 
 
 ## A solid box the actors bump into (layer: world).

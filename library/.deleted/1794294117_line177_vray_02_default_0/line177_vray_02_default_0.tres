@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bwt1gqmodtdq1"]
+
+[ext_resource type="PackedScene" uid="uid://bojio4qp0w7ul" path="res://library/props/Items/untitled/parts/line177_vray_02_default_0/line177_vray_02_default_0.scn" id="1_5lo1m"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_qw6gk"]
+[ext_resource type="Texture2D" uid="uid://c52q1au8xlayy" path="res://library/props/Items/untitled/parts/line177_vray_02_default_0/line177_vray_02_default_0_thumb.png" id="3_qw6gk"]
+
+[resource]
+script = ExtResource("2_qw6gk")
+id = "untitled_line177_vray_02_default_0"
+display_name = "Line177 vray 02 - Default 0"
+category = "Items"
+tags = PackedStringArray("props", "city", "nyc", "buildings", "source", "untitled", "line177", "vray", "default")
+scene = ExtResource("1_5lo1m")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city-nyc-buildings/source/Untitled.glb › Line177_vray 02 - Default_0"
+scale = 0.01
+thumbnail = ExtResource("3_qw6gk")
+part_of = "res://library/props/Items/untitled/untitled.tres"

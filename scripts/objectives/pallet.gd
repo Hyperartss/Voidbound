@@ -28,6 +28,7 @@ func _ready() -> void:
 		add_box(Vector3(0.12, 1.1, 0.1), Vector3(x, 0.55, -0.03), WOOD.darkened(0.25), board)
 	add_solid(Vector3(2.3, 1.1, 0.3), Vector3(0, 0.55, 0))
 	set_solid(false)
+	use_style("pallet")
 	_show(true)
 
 
@@ -83,6 +84,10 @@ func blocks_path() -> bool:
 	return state == DOWN
 
 
+func pass_half_width() -> float:
+	return 1.15
+
+
 func snap_state() -> int:
 	return state
 
@@ -101,8 +106,12 @@ func _process(delta: float) -> void:
 	_fall = move_toward(_fall, goal, delta * 4.0)
 	# standing: tipped up on its hinge, leaning on the side of the gap
 	_pivot.rotation.z = lerpf(-PI * 0.46, 0.0, _fall)
+	if look:
+		look.set_amount("fall", _fall)
 
 
 func _show(on: bool) -> void:
 	if _pivot:
 		_pivot.visible = on
+	if look:
+		look.visible = on

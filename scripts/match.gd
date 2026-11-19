@@ -42,6 +42,10 @@ var hud: Hud
 var results := {}
 
 var _nav_map: RID
+var _nav_region: NavigationRegion3D
+var _nav_edit: NavigationMesh = null   # our own copy once bots have taught us where it's wrong
+var _nav_grid := {}                    # 1 m cell -> polygon indices (built on first use)
+var _blocked := {}                     # where a bot was stuck on a wall -> times it happened near there
 var _loaded_peers := {}
 var _wait_t := 0.0
 var _snap_t := 0.0
@@ -73,7 +77,13 @@ func _build() -> void:
 		nav_region = NavigationRegion3D.new()
 		map_root.add_child(nav_region)
 		nav_region.navigation_mesh = MapTools.bake(map_root)
+	_nav_region = nav_region
 	_nav_map = get_world_3d().navigation_map
+	if nav_region.navigation_mesh:
+		# the map's grid has to match the navmesh's (maps baked before and after
+		# the finer 0.15 m grid both work)
+		NavigationServer3D.map_set_cell_size(_nav_map, nav_region.navigation_mesh.cell_size)
+		NavigationServer3D.map_set_cell_height(_nav_map, nav_region.navigation_mesh.cell_height)
 	_spawn_objectives()
 	_spawn_actors()
 	hud = Hud.new()
@@ -836,6 +846,112 @@ func snap_to_nav(p: Vector3, fallback: Vector3) -> Vector3:
 	if absf(q.y - p.y) > 2.5 or Game.hdist(q, p) > 3.0:
 		return fallback
 	return q
+
+
+## Host: a bot was stuck against the map's wall (`normal`), standing at `feet`
+## with its front at `ahead`. Twice at the same place: the navmesh has
+## walkable floor where a body can't go (a wall, a beam too low to pass under),
+## so take that bit out of it and the bots' paths go around. A navmesh never
+## reaches into a wall, so polygons there are wrong. Only this match's copy of
+## the navmesh changes; the map file is left alone.
+func report_blocked(feet: Vector3, normal: Vector3, ahead: Vector3) -> void:
+	if not is_host or _nav_region == null or _nav_region.navigation_mesh == null:
+		return
+	# the same place = within a metre of an earlier report (backing off between
+	# tries moves the body around a bit)
+	var hits := 1
+	for b in _blocked:
+		if absf(b.y - feet.y) < 1.0 and Game.hdist(b, feet) < 1.0:
+			_blocked[b] += 1
+			hits = maxi(hits, _blocked[b])
+	if hits == 1:
+		_blocked[feet] = 1
+	if hits % 2 != 0 or hits > 10:
+		return
+	if _nav_edit == null:
+		_nav_edit = _nav_region.navigation_mesh.duplicate()
+		_build_nav_grid()
+	var verts := _nav_edit.get_vertices()
+	var cut := {}
+	# just inside the wall, and where the body was trying to put its front
+	# (a little around each: a body pressed on a wall sits right on the edge of a piece)
+	var samples := []
+	for c in [ahead, ahead - Game.flat(normal).normalized() * 0.2]:
+		for o in [Vector3.ZERO, Vector3(0.12, 0, 0), Vector3(-0.12, 0, 0), Vector3(0, 0, 0.12), Vector3(0, 0, -0.12)]:
+			samples.append(c + o)
+	for at in samples:
+		var cell := Vector2i(floori(at.x), floori(at.z))
+		for i in _nav_grid.get(cell, []):
+			if cut.has(i):
+				continue
+			var poly := _nav_edit.get_polygon(i)
+			var pts := PackedVector2Array()
+			var ys := 0.0
+			for vi in poly:
+				pts.append(Vector2(verts[vi].x, verts[vi].z))
+				ys += verts[vi].y
+			ys /= maxf(1.0, poly.size())
+			if absf(ys - feet.y) > 1.0 or not Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), pts):
+				continue
+			var area := 0.0
+			var mid := Vector2.ZERO
+			for j in pts.size():
+				area += pts[j].cross(pts[(j + 1) % pts.size()])
+				mid += pts[j]
+			if absf(area) * 0.5 > 6.0:
+				continue          # a big piece: taking it out could cut off a whole room
+			# only if a body can't stand in the middle of it either (a doorway's
+			# squares pass this: the wall a bot rubbed on is at their edge)
+			mid /= pts.size()
+			if _body_fits(Vector3(mid.x, feet.y, mid.y)):
+				continue
+			cut[i] = true
+	if cut.is_empty():
+		return
+	var polys := []
+	for i in _nav_edit.get_polygon_count():
+		if not cut.has(i):
+			polys.append(_nav_edit.get_polygon(i))
+	_nav_edit.clear_polygons()
+	for pl in polys:
+		_nav_edit.add_polygon(pl)
+	_build_nav_grid()
+	_nav_region.navigation_mesh = _nav_edit
+	_nav_region.navigation_mesh.emit_changed()
+	if OS.is_debug_build():
+		print("[Voidbound] bots were stuck on a wall at %s: took %d navmesh piece(s) out there (re-paint the walkable area there in the level editor)" % [ahead.snapped(Vector3.ONE * 0.1), cut.size()])
+
+
+func _body_fits(feet: Vector3) -> bool:
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.26
+	sh.height = 1.3
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.collision_mask = Game.L_WORLD
+	q.transform = Transform3D(Basis(), feet + Vector3.UP * (0.5 + 0.65))
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		if map_root.is_ancestor_of(hit.collider):
+			return false
+	return true
+
+
+func _build_nav_grid() -> void:
+	_nav_grid.clear()
+	var verts := _nav_edit.get_vertices()
+	for i in _nav_edit.get_polygon_count():
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for vi in _nav_edit.get_polygon(i):
+			var v := Vector2(verts[vi].x, verts[vi].z)
+			lo = lo.min(v)
+			hi = hi.max(v)
+		for x in range(floori(lo.x), floori(hi.x) + 1):
+			for z in range(floori(lo.y), floori(hi.y) + 1):
+				var c := Vector2i(x, z)
+				if not _nav_grid.has(c):
+					_nav_grid[c] = []
+				_nav_grid[c].append(i)
 
 
 ## The floor under `p` (raycast against the map), or `p` if nothing is there.

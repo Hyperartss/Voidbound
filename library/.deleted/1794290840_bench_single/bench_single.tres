@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://b7fw0p0sax7oj"]
+
+[ext_resource type="PackedScene" uid="uid://dwuauc4t3myei" path="res://library/props/Items/city_props_pack_vol_2/parts/bench_single/bench_single.scn" id="1_lydum"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_be81i"]
+[ext_resource type="Texture2D" uid="uid://bg7jpvw3c4ufl" path="res://library/props/Items/city_props_pack_vol_2/parts/bench_single/bench_single_thumb.png" id="3_be81i"]
+
+[resource]
+script = ExtResource("2_be81i")
+id = "city_props_pack_vol_2_bench_single"
+display_name = "bench single"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "bench", "single")
+scene = ExtResource("1_lydum")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › bench_single"
+thumbnail = ExtResource("3_be81i")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

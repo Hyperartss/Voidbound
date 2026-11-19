@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bnuijxodtktm2"]
+
+[ext_resource type="PackedScene" uid="uid://fjwsn4e0yyl3" path="res://library/props/Items/citypropscollection/parts/tarp/tarp.scn" id="1_xhful"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_020dn"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/tarp/tarp_thumb.png" id="3_020dn"]
+
+[resource]
+script = ExtResource("2_020dn")
+id = "citypropscollection_tarp"
+display_name = "Tarp"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "tarp")
+scene = ExtResource("1_xhful")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › Tarp"
+thumbnail = ExtResource("3_020dn")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

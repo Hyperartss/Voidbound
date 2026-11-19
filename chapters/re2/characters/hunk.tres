@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://ca5rlqswbpimt" path="res://scripts/data/survivor_data.gd" id="1"]
 [ext_resource type="Resource" uid="uid://g5btkdl0n4na" path="res://chapters/base/anims/default_work.tres" id="1_n1ufs"]
 [ext_resource type="Resource" uid="uid://bgd71h74ccsvk" path="res://chapters/base/anims/default_idle.tres" id="2_niej3"]
-[ext_resource type="Texture2D" uid="uid://ch6gg0me27g6i" path="res://chapters/re2/art/hunk_hud.png" id="3"]
 [ext_resource type="Resource" uid="uid://cbra3nynq7plo" path="res://chapters/base/anims/default_move.tres" id="3_0xeqo"]
 [ext_resource type="PackedScene" uid="uid://citqwq7q5fwye" path="res://assets/characters/hunk.glb" id="4"]
 [ext_resource type="Resource" uid="uid://35bj8ljfg7kj" path="res://chapters/base/anims/default_run.tres" id="4_mtjru"]
@@ -17,7 +16,7 @@
 [ext_resource type="Resource" uid="uid://ba48o8bu15lg1" path="res://chapters/base/anims/default_carry.tres" id="10_du2j0"]
 [ext_resource type="Resource" uid="uid://bg4dj0ww6lvdu" path="res://chapters/base/anims/default_swing.tres" id="11_chyd3"]
 [ext_resource type="Resource" uid="uid://dyuewyo7umhef" path="res://chapters/base/anims/default_stunned.tres" id="12_ji3e4"]
-[ext_resource type="Texture2D" uid="uid://ct2nx6qe0ofoe" path="res://chapters/re2/art/hunk_portrait.png" id="13_xq3hi"]
+[ext_resource type="Texture2D" uid="uid://ccgnia28ex1ic" path="res://chapters/re2/art/hunk_card.png" id="13_fjbba"]
 
 [resource]
 script = ExtResource("1")
@@ -32,8 +31,7 @@ sacrifice_sound = ExtResource("6")
 id = "hunk"
 display_name = "Hunk"
 description = "W.I.P"
-card_art = ExtResource("13_xq3hi")
-portrait = ExtResource("3")
+card_face = ExtResource("13_fjbba")
 body_color = Color(0.18039216, 0.2, 0.1882353, 1)
 model_scene = ExtResource("4")
 animations = {

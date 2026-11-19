@@ -8,8 +8,6 @@ const Lib := preload("res://addons/voidbound_workshop/lib.gd")
 
 const ROOT := "res://library/props"
 const DEFAULT_CATS := ["Furniture", "Structures", "Nature", "Items", "Lights", "Clutter", "Misc"]
-## Model files Godot can import.
-const SUPPORTED := ["glb", "gltf", "fbx", "obj", "dae", "blend"]
 const IMAGES := ["png", "jpg", "jpeg", "webp", "bmp", "tga", "dds", "exr", "hdr"]
 ## Texture folders next to a model that get copied with it.
 const TEX_DIRS := ["textures", "texture", "tex", "maps", "images", "materials", "mats", "img"]
@@ -21,6 +19,17 @@ const TIPS := {
 	"x": "DirectX .x models need converting first: import into Blender and export .glb.",
 	"3ds": "3ds Max .3ds files need converting first: import into Blender and export .glb.",
 	"max": ".max files only open in 3ds Max: export .fbx or .glb from there.",
+	"stl": "STL prints (.stl) have no materials or UVs: open it in Blender (or another tool) and export .glb.",
+	"ply": "PLY scans (.ply) need converting first: import into Blender and export .glb.",
+	"vrm": "VRM avatars are glTF inside: rename the file to .glb and add that.",
+	"usdz": "USD files (.usdz / .usd) need converting first: import into Blender and export .glb.",
+	"usd": "USD files (.usdz / .usd) need converting first: import into Blender and export .glb.",
+	"usda": "USD files (.usdz / .usd) need converting first: import into Blender and export .glb.",
+	"usdc": "USD files (.usdz / .usd) need converting first: import into Blender and export .glb.",
+	"md5mesh": "Doom 3 .md5mesh models need converting first: import into Blender and export .glb.",
+	"smd": "Source .smd models need converting first: import into Blender and export .glb.",
+	"b3d": "Blitz3D .b3d models need converting first: import into Blender and export .glb.",
+	"skp": "SketchUp .skp files need exporting first: File › Export › 3D Model, then convert to .glb.",
 	"zip": "Unzip it first, then add the model inside.",
 	"7z": "Unzip it first, then add the model inside.",
 	"rar": "Unzip it first, then add the model inside.",
@@ -124,9 +133,28 @@ static func all(include_hidden := false) -> Array:
 	var out := []
 	_scan(ROOT, out, 0)
 	if not include_hidden:
-		out = out.filter(func(p): return not (p.res as PropData).pack_hidden)
+		# a split file stays hidden while any of its separate props exist, wherever they were moved
+		var split := {}
+		for p in out:
+			var po: String = (p.res as PropData).part_of
+			if po != "":
+				split[po] = true
+		out = out.filter(func(p): return not (p.res as PropData).pack_hidden or not split.has(p.path))
 	out.sort_custom(func(a, b): return (a.res.category + "\n" + a.res.display_name.to_lower()) < (b.res.category + "\n" + b.res.display_name.to_lower()))
 	return out
+
+
+## Does a split file still have its separate props? (If they were all deleted
+## or the split was undone, the file shows in the lists again.)
+static func _has_parts(card: String) -> bool:
+	var d := card.get_base_dir().path_join("parts")
+	if not DirAccess.dir_exists_absolute(d):
+		return false
+	for sub in DirAccess.get_directories_at(d):
+		for f in DirAccess.get_files_at(d.path_join(sub)):
+			if f.get_extension() == "tres":
+				return true
+	return false
 
 
 static func _scan(dir: String, out: Array, depth: int) -> void:
@@ -163,12 +191,15 @@ static func slug(s: String) -> String:
 	return out.strip_edges().trim_prefix("_").trim_suffix("_") if out != "" else "prop"
 
 
-## Why `path` can't be added ("" if it can).
+## Why `path` can't be added ("" if it can). The model formats are Lib.MODEL_EXT
+## (glb, gltf, fbx, blend, obj, dae).
 static func problem(path: String) -> String:
 	var ext := path.get_extension().to_lower()
-	if SUPPORTED.has(ext):
+	if Lib.MODEL_EXT.has(ext):
+		if ext == "blend" and not bool(ProjectSettings.get_setting("filesystem/import/blender/enabled", true)):
+			return "Blender files (.blend) need Blender set up first: Editor Settings › FileSystem › Import › Blender. Until then, export a .glb from Blender and add that."
 		return ""
-	return TIPS.get(ext, "%s files aren't a model Godot can import (use .glb, .gltf, .fbx, .obj or .dae)." % ext)
+	return TIPS.get(ext, "%s files aren't a model Godot can import (use .glb, .gltf, .fbx, .blend, .obj or .dae)." % ext)
 
 
 ## Model files in `dir` (and below, a few levels deep).
@@ -179,7 +210,7 @@ static func find_models(dir: String, depth := 0) -> PackedStringArray:
 		return out
 	for f in d.get_files():
 		var ext := f.get_extension().to_lower()
-		if SUPPORTED.has(ext) or (TIPS.has(ext) and not (ext in ["zip", "7z", "rar"])):
+		if Lib.MODEL_EXT.has(ext) or (TIPS.has(ext) and not (ext in ["zip", "7z", "rar"])):
 			out.append(dir.path_join(f))
 	for sub in d.get_directories():
 		out.append_array(find_models(dir.path_join(sub), depth + 1))
@@ -214,8 +245,8 @@ static func add(src: String, category: String) -> Dictionary:
 	_copy_companions(src, dir)
 	if not await Lib.wait_for_import(PackedStringArray([model])):
 		return {"ok": false, "error": "%s didn't import (for .blend files, Godot needs Blender set in Editor Settings › FileSystem › Import)." % src.get_file()}
-	var ps = load(model)
-	if not (ps is PackedScene):
+	var ps := Lib.model_scene(model)
+	if ps == null:
 		return {"ok": false, "error": "%s didn't import as a model." % src.get_file()}
 	var pd := PropData.new()
 	pd.id = base
@@ -390,14 +421,17 @@ static func unhide_pack(card: String) -> bool:
 ## so the model comes in grey. These words at the end of a texture's name say
 ## which slot of the material it goes in.
 const CHANNELS := {
-	"albedo": ["albedo", "basecolor", "basecolour", "diffuse", "diff", "color", "colour", "col", "alb", "d", "albedotransparency", "basemap"],
-	"normal": ["normal", "normals", "normalmap", "nrm", "nor", "norm", "normalgl", "normaldx", "nrml", "n"],
+	"albedo": ["albedo", "basecolor", "basecolour", "diffuse", "diff", "color", "colour", "col", "alb", "d", "albedotransparency", "basemap", "maintex"],
+	"normal": ["normal", "normals", "normalmap", "nrm", "nor", "norm", "normalgl", "normalopengl", "normaldx", "normaldirectx", "nrml", "bumpnormal", "n"],
 	"roughness": ["roughness", "rough", "rgh", "r"],
 	"metallic": ["metallic", "metalness", "metal", "met", "m"],
-	"ao": ["ao", "ambientocclusion", "occlusion", "occ", "ambient"],
+	"ao": ["ao", "ambientocclusion", "occlusion", "occ", "ambient", "mixedao"],
 	"height": ["height", "heightmap", "displacement", "displace", "disp", "bump", "bumpmap", "parallax", "h"],
-	"emission": ["emission", "emissive", "emit", "glow", "e"],
-	"orm": ["orm", "arm", "occlusionroughnessmetallic"],
+	"emission": ["emission", "emissive", "emit", "glow", "illumination", "e"],
+	"orm": ["orm", "arm", "occlusionroughnessmetallic", "occlusionroughmet", "occroughmet", "aoroughmetal", "aoroughnessmetallic", "aoroughmet", "roughnessmetallicao"],
+	# recognised so they're never taken for the colour, but not used
+	"opacity": ["opacity", "alpha", "transparency", "transparent", "mask", "cutout", "o"],
+	"other": ["specular", "spec", "gloss", "glossiness", "smoothness", "metallicsmoothness", "subsurface", "sss", "curvature", "thickness", "id", "matid", "cavity"],
 }
 ## Name bits that don't help match a texture to a material.
 const NAME_NOISE := ["t", "tx", "tex", "texture", "m", "mat", "mi", "material", "mtl", "sm", "mesh", "lod0"]
@@ -455,8 +489,16 @@ static func _images_under(dir: String, out: PackedStringArray, depth: int) -> vo
 
 
 static func _tokens(s: String) -> PackedStringArray:
+	# "OcclusionRoughMet" -> occlusion rough met: split where a small letter meets a capital
+	var spaced := ""
+	var prev := ""
+	for ch in s:
+		if prev != "" and prev == prev.to_lower() and prev != prev.to_upper() and ch == ch.to_upper() and ch != ch.to_lower():
+			spaced += " "
+		spaced += ch
+		prev = ch
 	var clean := ""
-	for ch in s.to_lower():
+	for ch in spaced.to_lower():
 		clean += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else " "
 	var t := clean.split(" ", false)
 	# drop resolution / numbering bits at the end ("_2k", "_4096", "_01")
@@ -473,67 +515,114 @@ static func _key(tokens: PackedStringArray) -> String:
 	return out
 
 
-## Texture files grouped into sets: {set name: {channel: path}}.
+## [set name, channel, named?] for a texture file. A file whose name says no
+## channel ("chair.png") counts as the colour, but isn't "named".
+static func _classify(f: String) -> Array:
+	var t := _tokens(f.get_file().get_basename())
+	if t.is_empty():
+		return ["", "", false]
+	for k in [4, 3, 2, 1]:
+		if t.size() < k:
+			continue
+		var tail := "".join(t.slice(t.size() - k))
+		for c in CHANNELS:
+			if (CHANNELS[c] as Array).has(tail) and (tail.length() > 1 or t.size() > k):
+				return [_key(t.slice(0, t.size() - k)), c, true]
+	return [_key(t), "albedo", false]
+
+
+## Texture files grouped into sets: {set name: {channel: path, "_tagged": true}}.
 static func texture_sets(files: PackedStringArray) -> Dictionary:
 	var sets := {}
 	for f in files:
-		var t := _tokens(f.get_file().get_basename())
-		if t.is_empty() or Array(t).any(func(w): return w in ["preview", "thumbnail", "thumb", "screenshot", "render", "icon", "cover"]):
+		var words := _tokens(f.get_file().get_basename())
+		if words.is_empty() or Array(words).any(func(w): return w in ["preview", "thumbnail", "thumb", "screenshot", "render", "icon", "cover"]):
 			continue
-		var channel := ""
-		var cut := 0
-		for k in [3, 2, 1]:
-			if t.size() < k:
-				continue
-			var tail := "".join(t.slice(t.size() - k))
-			for c in CHANNELS:
-				if (CHANNELS[c] as Array).has(tail) and (tail.length() > 1 or t.size() > k):
-					channel = c
-					cut = k
-					break
-			if channel != "":
-				break
-		if channel == "":
-			channel = "albedo"                  # "chair.png": a plain picture is the colour
-		var setname := _key(t.slice(0, t.size() - cut))
+		var c := _classify(f)
+		if c[1] in ["opacity", "other"]:
+			continue
+		var setname: String = c[0]
 		if not sets.has(setname):
 			sets[setname] = {}
-		if not (sets[setname] as Dictionary).has(channel):
-			sets[setname][channel] = f
-		if cut > 0:
+		if not (sets[setname] as Dictionary).has(c[1]):
+			sets[setname][c[1]] = f
+		if c[2]:
 			sets[setname]["_tagged"] = true
+		sets[setname]["_name"] = setname
 	return sets
 
 
 ## The texture set that goes with a material (by its name, the mesh's name,
-## the model's name), or {} if none fits. One set only = it fits everything.
+## the model's name), or {} if none fits. One named set only = it fits everything.
 static func _pick_set(sets: Dictionary, names: Array) -> Dictionary:
 	if sets.size() == 1:
 		var only: Dictionary = sets.values()[0]
-		if only.has("_tagged"):             # one named set (Wood_Albedo, Wood_Normal ...): it's for everything
+		if only.has("_tagged"):
 			return only
 	for n in names:
 		var k := _key(_tokens(str(n)))
-		if k.length() < 2:
-			continue
-		if sets.has(k):
+		if k.length() >= 2 and sets.has(k):
 			return sets[k]
+	# closest name that contains the other: "ATM_shader" fits "ATM_ATM_shader",
+	# and "Pallet_shader" fits "Pallet_Pallet_shader" better than "..._shader2"
 	for n in names:
 		var k := _key(_tokens(str(n)))
 		if k.length() < 3:
 			continue
 		var best := ""
+		var best_gap := 1 << 30
 		for s in sets:
-			if s.length() >= 3 and (k.contains(s) or (s as String).contains(k)) and (s as String).length() > best.length():
-				best = s
+			var sk: String = s
+			if sk.length() < 3 or not (k.contains(sk) or sk.contains(k)):
+				continue
+			var gap := absi(sk.length() - k.length())
+			if gap < best_gap:
+				best_gap = gap
+				best = sk
 		if best != "":
 			return sets[best]
 	return {}
 
 
-## Put a texture set into a material's empty slots. True if anything changed.
+## Is `t` one of our texture files that belongs in another slot (a packed
+## roughness map sitting in the colour slot, say)? Then it's swapped out.
+static func _wrong(t: Texture2D, wants: Array, setname: String) -> bool:
+	if t == null or t.resource_path == "" or t.resource_path.contains("::"):
+		return false
+	var c := _classify(t.resource_path)
+	if not c[2]:
+		return false
+	return not wants.has(c[1]) or (setname != "" and c[0] != setname)   # wrong slot, or another model's texture
+
+
+## Put a texture set into a material's slots (empty ones, or ones holding a
+## texture that's clearly for a different slot). True if anything changed.
 static func _fill(m: StandardMaterial3D, ts: Dictionary) -> bool:
 	var changed := false
+	var sn: String = ts.get("_name", "")
+	if _wrong(m.albedo_texture, ["albedo"], sn):
+		m.albedo_texture = null
+		changed = true
+	if _wrong(m.normal_texture, ["normal"], sn):
+		m.normal_texture = null
+		changed = true
+	if _wrong(m.roughness_texture, ["roughness", "orm"], sn):
+		m.roughness_texture = null
+		changed = true
+	if _wrong(m.metallic_texture, ["metallic", "orm"], sn):
+		m.metallic_texture = null
+		changed = true
+	if _wrong(m.ao_texture, ["ao", "orm"], sn):
+		m.ao_texture = null
+		changed = true
+	if _wrong(m.heightmap_texture, ["height"], sn):
+		m.heightmap_texture = null
+		m.heightmap_enabled = false
+		changed = true
+	if _wrong(m.emission_texture, ["emission"], sn) or (m.emission_texture != null and not _useful_emission(m.emission_texture.resource_path)):
+		m.emission_texture = null
+		m.emission_enabled = false
+		changed = true
 	var tex := func(c: String) -> Texture2D:
 		return load(ts[c]) as Texture2D if ts.has(c) else null
 	var a: Texture2D = tex.call("albedo")
@@ -578,12 +667,123 @@ static func _fill(m: StandardMaterial3D, ts: Dictionary) -> bool:
 		m.heightmap_scale = 1.5
 		changed = true
 	var e: Texture2D = tex.call("emission")
-	if e and m.emission_texture == null:
+	if e and m.emission_texture == null and _useful_emission(ts["emission"]):
 		m.emission_enabled = true
 		m.emission = Color.WHITE
 		m.emission_texture = e
 		changed = true
 	return changed
+
+
+## Packs often include an all-black emission map for every model: skip those
+## (and any emission map that won't open). An emission texture that fails to
+## load turns into plain white, which makes the whole model glow white.
+## Reads the image file itself, so it doesn't depend on Godot's import.
+static func _useful_emission(path: String) -> bool:
+	if path == "" or path.contains("::"):
+		return true                               # built into the model: trust it
+	var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+	if img == null or img.is_empty():
+		return false
+	img.resize(32, 32, Image.INTERPOLATE_BILINEAR)
+	for y in 32:
+		for x in 32:
+			var c := img.get_pixel(x, y)
+			if c.r + c.g + c.b > 0.06:
+				return true
+	return false
+
+
+## A StandardMaterial3D with the look of another built-in material (an
+## ORMMaterial3D from some importers), so its slots can be filled one by one.
+static func _as_standard(b: BaseMaterial3D) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if b == null:
+		return m
+	m.resource_name = b.resource_name
+	m.albedo_color = b.albedo_color
+	m.albedo_texture = b.albedo_texture
+	m.normal_enabled = b.normal_enabled
+	m.normal_texture = b.normal_texture
+	m.transparency = b.transparency
+	m.cull_mode = b.cull_mode
+	m.vertex_color_use_as_albedo = b.vertex_color_use_as_albedo
+	m.emission_enabled = b.emission_enabled
+	m.emission = b.emission
+	m.emission_texture = b.emission_texture
+	return m
+
+
+## Give each texture the import settings its slot needs (normal maps as normal
+## maps, everything compressed for 3D) and reimport them once, up front. If this
+## isn't done, Godot reimports each texture by itself the moment it lands on a
+## material, and with dozens at once those reimports collide and leave broken
+## ("corrupt") texture files: the model then shows its plain placeholder colours.
+static func _prepare_imports(sets: Dictionary) -> void:
+	var changed := PackedStringArray()
+	for sname in sets:
+		var ts: Dictionary = sets[sname]
+		for c in ts:
+			if str(c).begins_with("_"):
+				continue
+			var path: String = ts[c]
+			var cf := ConfigFile.new()
+			if cf.load(path + ".import") != OK:
+				continue
+			var want := {
+				"compress/mode": 2,                                  # VRAM compressed
+				"compress/normal_map": 1 if c == "normal" else 2,    # enable / disable (no "detect")
+				"mipmaps/generate": true,
+				"roughness/mode": 1,                                 # disabled (no "detect")
+				"detect_3d/compress_to": 0,                          # already set for 3D
+			}
+			var diff := false
+			for k in want:
+				if cf.get_value("params", k, null) != want[k]:
+					cf.set_value("params", k, want[k])
+					diff = true
+			if diff:
+				cf.save(path + ".import")
+				changed.append(path)
+	if changed.is_empty():
+		return
+	# Let Godot's own file scan see the new settings and reimport them in its
+	# queue. Starting a reimport ourselves while it's busy (with the model, say)
+	# makes two reimports collide ("Task 'reimport' already exists").
+	var efs := EditorInterface.get_resource_filesystem()
+	var tree := Engine.get_main_loop() as SceneTree
+	await _until_idle(efs, tree)
+	efs.scan()
+	await tree.process_frame
+	for i in 1800:                                 # up to ~30 s for big packs
+		if not _busy(efs) and _all_imported(changed):
+			break
+		await tree.process_frame
+	await _until_idle(efs, tree)
+
+
+static func _busy(efs: EditorFileSystem) -> bool:
+	return efs.is_scanning() or (efs.has_method("is_importing") and efs.call("is_importing"))
+
+
+static func _until_idle(efs: EditorFileSystem, tree: SceneTree) -> void:
+	for i in 1800:
+		if not _busy(efs):
+			return
+		await tree.process_frame
+
+
+## Have these files been imported since their import settings last changed?
+static func _all_imported(paths: PackedStringArray) -> bool:
+	for p in paths:
+		var cf := ConfigFile.new()
+		if cf.load(p + ".import") != OK:
+			continue
+		var set_at := FileAccess.get_modified_time(p + ".import")
+		for d in cf.get_value("deps", "dest_files", []):
+			if not FileAccess.file_exists(d) or FileAccess.get_modified_time(d) < set_at:
+				return false
+	return true
 
 
 ## Find the loose textures that belong to a prop's model and put them on its
@@ -608,6 +808,7 @@ static func apply_textures(card: String, thumb := true) -> Dictionary:
 	if not await Lib.wait_for_import(files):
 		return {"ok": false, "filled": 0, "error": "The texture files didn't import."}
 	var sets := texture_sets(files)
+	await _prepare_imports(sets)
 	var root := pd.scene.instantiate() as Node3D
 	if root == null:
 		return {"ok": false, "filled": 0, "error": "%s isn't a 3D model." % pd.display_name}
@@ -626,9 +827,9 @@ static func apply_textures(card: String, thumb := true) -> Dictionary:
 			var ts := _pick_set(sets, [mat.resource_name if mat else "", mi.name, pd.display_name, src.get_file().get_basename()])
 			if ts.is_empty():
 				continue
-			var m: StandardMaterial3D = (mat.duplicate() as StandardMaterial3D) if mat is StandardMaterial3D else StandardMaterial3D.new()
-			if mat and not (mat is StandardMaterial3D):
+			if mat and not (mat is BaseMaterial3D):
 				continue                            # a custom shader: leave it alone
+			var m: StandardMaterial3D = (mat.duplicate() as StandardMaterial3D) if mat is StandardMaterial3D else _as_standard(mat as BaseMaterial3D)
 			if _fill(m, ts):
 				(mi as MeshInstance3D).set_surface_override_material(i, m)
 				filled += 1
@@ -756,8 +957,7 @@ static func instance(pd: PropData, rng_scale := 1.0) -> Node3D:
 		return null
 	n.scale = Vector3.ONE * pd.scale * rng_scale
 	n.set_meta("vb_prop", pd.resource_path)
-	if pd.collision != "mesh":
-		n.set_meta("vb_collision", pd.collision)
+	n.set_meta("vb_collision", pd.collision)
 	return n
 
 

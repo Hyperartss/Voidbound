@@ -30,6 +30,7 @@ func _ready() -> void:
 	_glow.light_energy = 1.2
 	_glow.position = Vector3(0, 0.4, 0)
 	add_child(_glow)
+	use_style("hatch")
 	_apply()
 
 
@@ -37,6 +38,10 @@ func reveal() -> void:
 	if state == HIDDEN:
 		state = OPEN
 		_apply()
+
+
+func approach_points() -> Array:
+	return [Vector3(0, 0, -0.5), Vector3(0, 0, 0.5), Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0)]
 
 
 func survivor_action(s) -> Dictionary:
@@ -78,3 +83,6 @@ func _apply() -> void:
 	_frame.visible = state != HIDDEN
 	_glow.visible = state == OPEN
 	_lid.rotation.x = 1.9 if state == OPEN else 0.0
+	if look:
+		look.visible = state != HIDDEN
+		look.set_amount("open", 1.0 if state == OPEN else 0.0)

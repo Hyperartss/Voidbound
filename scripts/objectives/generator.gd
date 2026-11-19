@@ -17,12 +17,14 @@ var _work_this_tick := 0
 var _lamp: OmniLight3D
 var _bulb: StandardMaterial3D
 var _label: Label3D
+var look: ObjectLook = null     # the model made in the Workshop's OBJECTS tab (null = built-in)
 
 
 func _ready() -> void:
 	add_to_group("generators")
 	var model: Node3D = load(MODEL).instantiate()
 	add_child(model)
+	look = ObjectLook.attach(self, "generator", [model])
 	var body := StaticBody3D.new()
 	body.collision_layer = Game.L_WORLD
 	var cs := CollisionShape3D.new()
@@ -95,6 +97,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if look:
+		look.set_on("repairing", workers > 0 and not completed and blocked <= 0.0)
+		look.set_on("done", completed)
+		look.set_on("kicked", blocked > 0.0 and not completed)
 	_lamp.light_energy = 2.5 if completed else 0.0
 	_bulb.emission_enabled = completed or blocked > 0.0
 	_bulb.albedo_color = Color(1.0, 0.85, 0.4) if completed else (Color(1, 0.15, 0.1) if blocked > 0.0 else Color(0.25, 0.25, 0.25))

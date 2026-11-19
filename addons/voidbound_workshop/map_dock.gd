@@ -13,6 +13,7 @@ extends VBoxContainer
 const WsUI := preload("res://addons/voidbound_workshop/ws_ui.gd")
 const Lib := preload("res://addons/voidbound_workshop/lib.gd")
 const Gizmo := preload("res://addons/voidbound_workshop/marker_gizmo.gd")
+const PartsEditor := preload("res://addons/voidbound_workshop/parts_editor.gd")
 
 const SPOTS := [["survivor", "Survivor spawn"], ["killer", "Killer spawn"], ["generator", "Generator"], ["hook", "Hook"], ["gate", "Exit gate"],
 		["pallet", "Pallet"], ["window", "Window"], ["locker", "Locker"], ["chest", "Chest"], ["totem", "Totem"], ["hatch", "Hatch"]]
@@ -33,6 +34,7 @@ func _ready() -> void:
 	add_child(_info)
 	add_child(WsUI.button("New map…", _new_map_dialog))
 	add_child(WsUI.button("Make this scene a map", _make_map, 0, "Add the missing Markers / Navigation / light nodes and a MapData card for the open scene"))
+	add_child(WsUI.button("Edit map parts…", _edit_map_parts, 0, "Pick parts of the map's model: remove them, move them, or choose how each is bumped into (walk through a door, say)"))
 	add_child(HSeparator.new())
 	add_child(WsUI.label("ADD A SPOT (in front of the camera)", 12, WsUI.C_DIM))
 	var g := GridContainer.new()
@@ -58,6 +60,20 @@ func _process(delta: float) -> void:
 		return
 	_t = 0.5
 	_update_checks()
+
+
+func _edit_map_parts() -> void:
+	var root := _root()
+	if root == null:
+		_info.text = "Open a map scene first."
+		return
+	var model := root.get_node_or_null("Model") as Node3D
+	if model == null:
+		model = root
+	var pe := PartsEditor.new()
+	add_child(pe)
+	pe.open_for_map(root, model)
+	_info.text = "Edit the parts, then Apply to map. Ctrl+Z undoes it, Ctrl+S saves the map; bake navigation again if walls or doors changed."
 
 
 # ---------------------------------------------------------------- the open scene
@@ -235,10 +251,10 @@ func _create_map(display_name: String, chapter_dir: String, model_src: String, o
 			return ""
 		_info.text = "Importing %s… (big maps take a while)" % res.get_file()
 		var ok: bool = await Lib.wait_for_import(PackedStringArray([res]))
-		if not ok or not (load(res) is PackedScene):
+		model_scene = Lib.model_scene(res) if ok else null
+		if model_scene == null:
 			_info.text = "%s didn't import as a model." % res.get_file()
 			return ""
-		model_scene = load(res)
 	var root := Node3D.new()
 	root.name = display_name.to_pascal_case().validate_node_name()
 	var model: Node3D
@@ -401,18 +417,17 @@ func _bake(root: Node3D) -> NavigationMesh:
 	var src_root: Node = root.get_node_or_null("Model")
 	if src_root == null:
 		src_root = root
-	var nm := NavigationMesh.new()
-	nm.agent_radius = 0.45
-	nm.agent_height = 1.8
-	nm.agent_max_climb = 0.5
-	nm.agent_max_slope = 46.0
-	nm.cell_size = 0.25
-	nm.cell_height = 0.25
-	nm.region_min_size = 4.0
-	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_MESH_INSTANCES
+	# Same settings as the game, baked from the same collision the game builds:
+	# hidden parts, parts set to "walk through", props' boxes and hulls etc.
+	# count for bots exactly as for players.
+	var nm := MapTools.new_navmesh()
 	var t0 := Time.get_ticks_msec()
+	var col: StaticBody3D = MapTools.add_collision(src_root as Node3D, false) if src_root is Node3D else null
 	var src := NavigationMeshSourceGeometryData3D.new()
-	NavigationServer3D.parse_source_geometry_data(nm, src, src_root)
+	NavigationServer3D.parse_source_geometry_data(nm, src, col if col else src_root)
+	if col:
+		col.get_parent().remove_child(col)
+		col.free()
 	NavigationServer3D.bake_from_source_geometry_data(nm, src)
 	if nm.get_polygon_count() == 0:
 		_info.text = "Nothing walkable found under \"Model\". Is there a floor, at a sensible scale?"

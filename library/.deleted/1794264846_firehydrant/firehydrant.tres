@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://yejdn1oan56h"]
+
+[ext_resource type="PackedScene" uid="uid://cs5op764xrov2" path="res://library/props/Items/citypropscollection/parts/firehydrant/firehydrant.scn" id="1_2ufmf"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_jnxq1"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/firehydrant/firehydrant_thumb.png" id="3_jnxq1"]
+
+[resource]
+script = ExtResource("2_jnxq1")
+id = "citypropscollection_firehydrant"
+display_name = "FireHydrant"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "firehydrant")
+scene = ExtResource("1_2ufmf")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › FireHydrant"
+thumbnail = ExtResource("3_jnxq1")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

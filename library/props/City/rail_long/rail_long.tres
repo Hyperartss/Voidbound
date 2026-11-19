@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://6dwh61fj7b1m"]
+
+[ext_resource type="PackedScene" uid="uid://dnawjpo42gkdd" path="res://library/props/City/rail_long/rail_long.scn" id="1_o8fi6"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_0u0ri"]
+[ext_resource type="Texture2D" uid="uid://4hvkr0ewd86d" path="res://library/props/City/rail_long/rail_long_thumb.png" id="3_0u0ri"]
+
+[resource]
+script = ExtResource("2_0u0ri")
+id = "city_props_pack_vol_2_rail_long"
+display_name = "rail long"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "rail", "long")
+scene = ExtResource("1_o8fi6")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › rail_long"
+thumbnail = ExtResource("3_0u0ri")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

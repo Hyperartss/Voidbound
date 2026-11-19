@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://c381mprtd4yfy"]
+
+[ext_resource type="PackedScene" uid="uid://ccs5jy66gto2j" path="res://library/props/City/parkingmeter/parkingmeter.scn" id="1_kfgm0"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_6qcfk"]
+[ext_resource type="Texture2D" uid="uid://crrnkmkfrn0fc" path="res://library/props/City/parkingmeter/parkingmeter_thumb.png" id="3_6qcfk"]
+
+[resource]
+script = ExtResource("2_6qcfk")
+id = "citypropscollection_parkingmeter"
+display_name = "ParkingMeter"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "parkingmeter")
+scene = ExtResource("1_kfgm0")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › ParkingMeter"
+thumbnail = ExtResource("3_6qcfk")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

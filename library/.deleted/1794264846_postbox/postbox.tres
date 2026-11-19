@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dbqql5vmr20ul"]
+
+[ext_resource type="PackedScene" uid="uid://40ehq2oqbrd2" path="res://library/props/Items/citypropscollection/parts/postbox/postbox.scn" id="1_54fum"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_pte0x"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/postbox/postbox_thumb.png" id="3_pte0x"]
+
+[resource]
+script = ExtResource("2_pte0x")
+id = "citypropscollection_postbox"
+display_name = "PostBox"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "postbox")
+scene = ExtResource("1_54fum")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › PostBox"
+thumbnail = ExtResource("3_pte0x")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

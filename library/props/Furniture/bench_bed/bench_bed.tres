@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dxe42uif5hkfm"]
+
+[ext_resource type="PackedScene" uid="uid://scarswfokefu" path="res://library/props/Furniture/bench_bed/bench_bed.scn" id="1_rkuh3"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_it2rs"]
+[ext_resource type="Texture2D" uid="uid://b636lbban004u" path="res://library/props/Furniture/bench_bed/bench_bed_thumb.png" id="3_it2rs"]
+
+[resource]
+script = ExtResource("2_it2rs")
+id = "city_props_pack_vol_2_bench_bed"
+display_name = "bench bed"
+category = "Furniture"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "bench", "bed")
+scene = ExtResource("1_rkuh3")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › bench_bed"
+thumbnail = ExtResource("3_it2rs")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

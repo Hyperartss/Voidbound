@@ -109,6 +109,8 @@ func _build_form() -> void:
 	top.add_child(title)
 	top.add_child(WsUI.button("SAVE", _save, 80))
 	top.add_child(WsUI.button("Show files", _show_files))
+	top.add_child(WsUI.button("Sort files into folders…", _ask_tidy, 0,
+			"Give every character, suite, tonic and chip its own folder (characters/<name>/art, model, audio, suites/…) and move the files only it uses into it"))
 	top.add_child(WsUI.button("Delete…", _ask_delete.bind(_dir)))
 	_form.add_child(WsUI.label(_dir, 11, WsUI.C_DIM))
 	_form.add_child(WsUI.row("Name", WsUI.line(_ch.display_name, _put_field.bind("display_name"))))
@@ -310,3 +312,31 @@ func _do_cleanup(picked: PackedStringArray) -> void:
 	EditorInterface.get_resource_filesystem().scan()
 	ws.status("Moved %d leftover file(s) / folder(s) to the trash." % n)
 	_rebuild_list()
+
+
+# ---------------------------------------------------------------- sorting files
+func _ask_tidy() -> void:
+	if _dir == "":
+		return
+	ws.status("Working out where everything goes…")
+	var moves := Lib.tidy_plan(Lib.chapter_card_paths(_dir))
+	if moves.is_empty():
+		ws.status("%s is already sorted: every card and its files are in their own folders." % Lib.chapter_label(_dir))
+		return
+	var lines := PackedStringArray()
+	for old in moves:
+		lines.append("%s  →  %s" % [old.trim_prefix("res://"), (moves[old] as String).trim_prefix(_dir + "/")])
+	var shown := lines.slice(0, 14)
+	if lines.size() > 14:
+		shown.append("… and %d more" % (lines.size() - 14))
+	WsUI.confirm(self, "Move %d file(s) of %s into per-card folders?\n\n%s\n\nReferences are updated. Files other things also use stay where they are. (Commit to git first if you want an easy undo.)" % [
+			moves.size(), Lib.chapter_label(_dir), "\n".join(shown)], _do_tidy.bind(moves))
+
+
+func _do_tidy(moves: Dictionary) -> void:
+	ws.status("Moving %d file(s)…" % moves.size())
+	var done := Lib.tidy_apply(moves)
+	await Lib.after_tidy(done)
+	var missed := moves.size() - done.size()
+	ws.status("Sorted %d file(s) into folders%s." % [done.size(), "" if missed == 0 else " (%d couldn't move: something was already there)" % missed], missed > 0)
+	_open(_dir)

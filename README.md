@@ -106,7 +106,7 @@ The `addons/voidbound_workshop` plugin adds a **Workshop** screen to the editor'
 2D / 3D / Script) and a **Voidbound Map** dock to the 3D view. Everything it makes is ordinary project
 files in a chapter folder, exactly like the hand-made ones. Tabs:
 
-- **CHARACTERS** — *model in, character out*: pick a .glb / .gltf / .fbx; it's copied into the chapter,
+- **CHARACTERS** — *model in, character out*: pick a .glb / .gltf / .fbx / .blend / .obj / .dae; it's copied into the chapter,
   imported, fitted to the height and shown on the game's rig. All the Unity stats, sounds, prices.
   Abilities / powers: **New…** writes a script with every hook ready. **TEST IN A MATCH**.
 - **SUITES** — a character's looks: another model, card art or colour, and its suit.
@@ -114,6 +114,12 @@ files in a chapter folder, exactly like the hand-made ones. Tabs:
 - **CHIPS** — *icon in, chip out*; charges, colour, effect script.
 - **ANIMATIONS** — pose joints and key them on a timeline, import animations from model files,
   choose which clip plays for each state (works on Hunk and Mr. X too).
+- **OBJECTS** — the gameplay pieces (generator, hook, exit gate, pallet, window, locker, chest,
+  totem, hatch): swap in your own model (a file or a LIBRARY prop), place / turn / size it over the
+  game's solid shapes, and animate it for each thing that happens to it (pallet falling, locker door,
+  generator running …) by keying parts on a timeline, or use an animation already in the model.
+  Saved in `res://library/objects/<kind>.tres`; no file = the built-in look. Collision and timings
+  stay the game's own.
 - **MAPS** — every map: name, description, picture, spot checks, open in 3D, test, delete.
   Building happens in the 3D view with the **Voidbound Map** dock (spots, auto-place, navigation).
 - **CHAPTERS** — rename, reorder, colour, suit, on/off, new, delete, and **Clean up leftover files**

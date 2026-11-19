@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dlswsv0c0nbiw"]
+
+[ext_resource type="PackedScene" uid="uid://bjqft8rsgq2uv" path="res://library/props/City/public_parking/public_parking.scn" id="1_0deb1"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_gj8v6"]
+[ext_resource type="Texture2D" uid="uid://b4d2no868akak" path="res://library/props/City/public_parking/public_parking_thumb.png" id="3_gj8v6"]
+
+[resource]
+script = ExtResource("2_gj8v6")
+id = "city_props_pack_vol_2_public_parking"
+display_name = "public parking"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "public", "parking")
+scene = ExtResource("1_0deb1")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › public_parking"
+thumbnail = ExtResource("3_gj8v6")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

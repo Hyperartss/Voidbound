@@ -10,6 +10,7 @@ extends VBoxContainer
 ##   MAPS        every map: details, checks, open in 3D, test, delete
 ##   LEVEL EDITOR  place spots, block out, paint the bots' walkable area, light, test
 ##   LIBRARY     decoration models, added over time, to place and scatter in levels
+##   OBJECTS     the gameplay pieces' models and animations (generators, lockers ...)
 ##   CHAPTERS    the chapters themselves, and cleaning up old leftover files
 ## Everything is saved as ordinary project files in a chapter folder
 ## (res://chapters/<chapter>/...), the same as the hand-made ones.
@@ -22,6 +23,7 @@ const MapsTab := preload("res://addons/voidbound_workshop/maps_tab.gd")
 const ChaptersTab := preload("res://addons/voidbound_workshop/chapters_tab.gd")
 const LevelEditor := preload("res://addons/voidbound_workshop/level_editor.gd")
 const LibraryTab := preload("res://addons/voidbound_workshop/library_tab.gd")
+const ObjectsTab := preload("res://addons/voidbound_workshop/objects_tab.gd")
 
 const TABS := [
 	["characters", "CHARACTERS", "Survivors and killers: model in, character out."],
@@ -32,6 +34,7 @@ const TABS := [
 	["maps", "MAPS", "Every map: details, picture and checks. EDIT LEVEL opens one in the level editor."],
 	["level", "LEVEL EDITOR", "Place spawns, generator spots, hooks and gates, block out, paint where bots can walk, light it, test it."],
 	["library", "LIBRARY", "Your decoration library: add models over time, sort and tag them, then place or scatter them in the level editor."],
+	["objects", "OBJECTS", "Generators, hooks, gates, pallets, windows, lockers, chests, totems, the hatch: your models and their animations."],
 	["chapters", "CHAPTERS", "The chapters everything lives in; new ones, old ones, and cleaning up leftovers."],
 ]
 
@@ -113,6 +116,8 @@ func show_tab(key: String) -> void:
 				ed = ChaptersTab.new()
 			"library":
 				ed = LibraryTab.new()
+			"objects":
+				ed = ObjectsTab.new()
 			_:
 				ed = CardMaker.new()
 				ed.set("fixed_kind", key)

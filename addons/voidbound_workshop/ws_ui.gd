@@ -182,8 +182,8 @@ static func slider(value: float, min_v: float, max_v: float, step: float, cb: Ca
 
 # ---------------------------------------------------------------- files
 const FILTERS := {
-	"model": ["*.glb, *.gltf, *.fbx ; 3D models"],
-	"props": ["*.glb, *.gltf, *.fbx, *.obj, *.dae, *.blend ; 3D models", "*.pmx, *.pmd, *.mqo, *.x ; Models that need converting first"],
+	"model": ["*.glb, *.gltf, *.fbx, *.blend, *.obj, *.dae ; 3D models"],
+	"props": ["*.glb, *.gltf, *.fbx, *.blend, *.obj, *.dae ; 3D models", "*.pmx, *.pmd, *.mqo, *.x, *.3ds, *.stl, *.ply, *.vrm, *.usdz ; Models that need converting first"],
 	"image": ["*.png, *.jpg, *.jpeg, *.webp, *.bmp, *.tga, *.svg ; Images"],
 	"audio": ["*.wav, *.ogg, *.mp3 ; Sounds"],
 	"script": ["*.gd ; GDScript"],

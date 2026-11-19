@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dgwu6miyl12hy"]
+
+[ext_resource type="PackedScene" uid="uid://ciff4hus8nwv7" path="res://library/props/Lights/crosswalk_lamp/crosswalk_lamp.scn" id="1_w7j67"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_wfwn4"]
+[ext_resource type="Texture2D" uid="uid://b2k4m0tat4kww" path="res://library/props/Lights/crosswalk_lamp/crosswalk_lamp_thumb.png" id="3_wfwn4"]
+
+[resource]
+script = ExtResource("2_wfwn4")
+id = "city_props_pack_vol_2_crosswalk_lamp"
+display_name = "crosswalk lamp"
+category = "Lights"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "crosswalk", "lamp")
+scene = ExtResource("1_w7j67")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › crosswalk_lamp"
+thumbnail = ExtResource("3_wfwn4")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

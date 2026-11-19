@@ -22,6 +22,8 @@ var _switch_mat: StandardMaterial3D
 var _light: OmniLight3D
 var _exit_glow: MeshInstance3D
 var aura: MeshInstance3D
+var look: ObjectLook = null     # the model made in the Workshop's OBJECTS tab (null = built-in)
+var _builtin := []              # the built-in look (frame blocks and door model)
 
 
 func _ready() -> void:
@@ -42,6 +44,7 @@ func _ready() -> void:
 	_door = Node3D.new()
 	add_child(_door)
 	var door_model: Node3D = load(DOOR_MODEL).instantiate()
+	_builtin.append(door_model)
 	door_model.rotation.y = PI * 0.5
 	door_model.scale = Vector3(1.0, HEIGHT / 3.0, WIDTH / 2.94)
 	_door.add_child(door_model)
@@ -88,6 +91,7 @@ func _ready() -> void:
 	aura.material_override = Game.aura_mat(Color(1.0, 0.95, 0.6))
 	aura.visible = false
 	add_child(aura)
+	look = ObjectLook.attach(self, "exit_gate", _builtin)
 
 
 func _block(body: StaticBody3D, size: Vector3, pos: Vector3, mat: Material) -> void:
@@ -98,6 +102,7 @@ func _block(body: StaticBody3D, size: Vector3, pos: Vector3, mat: Material) -> v
 	mi.material_override = mat
 	mi.position = pos
 	add_child(mi)
+	_builtin.append(mi)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -154,6 +159,9 @@ func _process(delta: float) -> void:
 	_light.light_color = col
 	_light.light_energy = 2.5 if powered else 0.0
 	_exit_glow.visible = open
+	if look:
+		look.set_amount("open", _door.position.y / Game.GATE_RAISE)
+		look.set_on("powered", powered)
 
 
 func snap_state() -> Array:

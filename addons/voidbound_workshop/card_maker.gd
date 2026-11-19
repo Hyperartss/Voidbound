@@ -193,7 +193,7 @@ func _snap_art(prop: String) -> void:
 	var px := 700 if prop == "card_art" else 256
 	img.resize(px, px, Image.INTERPOLATE_LANCZOS)
 	var id := AnimClip.slug(str(entry.get("id", "card")))
-	var path := _chapter_path("art").path_join("%s_%s.png" % [id, "card" if prop == "card_art" else "portrait"])
+	var path := _home().path_join("art").path_join("%s_%s.png" % [id, "card" if prop == "card_art" else "portrait"])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	if img.save_png(ProjectSettings.globalize_path(path)) != OK:
 		ws.status("Could not save %s" % path, true)
@@ -214,6 +214,11 @@ func _snap_art(prop: String) -> void:
 
 func _chapter_path(sub: String) -> String:
 	return _chapter.path_join(sub)
+
+
+## This card's own folder (see Lib.home_of): chapters/<chapter>/characters/<id>/ ...
+func _home() -> String:
+	return Lib.home_of(_chapter, kind, str(entry.get("id", "")), str(entry.get("character_id", "")))
 
 
 # ---------------------------------------------------------------- list
@@ -386,6 +391,11 @@ func _open(path: String) -> void:
 	_show_page(true)
 	_build_form()
 	_refresh_preview(true)
+	# saved before auto-rigging existed: the preview is rigged now, SAVE keeps it
+	if kind in ["characters", "skins"] and _model_path != "" and ResourceLoader.exists(_model_path) \
+			and not Lib.has_skeleton(load(_model_path)) and _needs_bake(entry) and bool(entry.get("model_autorig", true)):
+		_dirty = true
+		ws.status("%s's model has no skeleton, so the Workshop auto-rigged it (see the preview). Press SAVE to keep the rig." % entry.get("display_name", ""))
 
 
 ## "survivor" -> "Survivor", "perk" -> "Tonic" ...
@@ -462,6 +472,7 @@ func _entry_from(r: Resource) -> Dictionary:
 	e["model_yaw"] = 0.0
 	e["model_scale"] = 1.0
 	e["model_fit"] = false
+	e["model_autorig"] = true
 	e["model_source"] = ""
 	_model_path = ""
 	if r.get("model_scene") is PackedScene:
@@ -476,6 +487,7 @@ func _entry_from(r: Resource) -> Dictionary:
 			e["model_yaw"] = float(fit.get("yaw", 0.0))
 			e["model_scale"] = float(fit.get("scale", 1.0))
 			e["model_fit"] = bool(fit.get("fit", true))
+			e["model_autorig"] = bool(fit.get("auto_rig", true))
 	e.erase("model_scene")
 	return e
 
@@ -516,18 +528,32 @@ func _needs_fit(e: Dictionary) -> bool:
 	return bool(e.get("model_fit", false)) or absf(float(e.get("model_yaw", 0.0))) > 0.01 or absf(float(e.get("model_scale", 1.0)) - 1.0) > 0.0001
 
 
-## The model scene for the entry (fitted in memory when needed).
+## Fitting, or auto-rigging a model that has no skeleton.
+func _needs_bake(e: Dictionary) -> bool:
+	if _needs_fit(e):
+		return true
+	if not bool(e.get("model_autorig", true)):
+		return false
+	var src := str(e.get("model_source", ""))
+	if src == "" or not ResourceLoader.exists(src):
+		return false
+	var ps := Lib.model_scene(src)
+	return ps != null and not Lib.has_skeleton(ps)
+
+
+## The model scene for the entry (fitted / auto-rigged in memory when needed).
 func _model_for(e: Dictionary) -> PackedScene:
 	var src := str(e.get("model_source", ""))
 	if src == "" or not ResourceLoader.exists(src):
 		return null
-	var ps = load(src)
-	if not (ps is PackedScene):
+	var ps := Lib.model_scene(src)
+	if ps == null:
 		return null
-	if not _needs_fit(e):
+	if not _needs_bake(e):
 		return ps
 	return Lib.fit_model(ps, {"height": float(e.get("model_height", 1.8)), "yaw": float(e.get("model_yaw", 0.0)),
-			"scale": float(e.get("model_scale", 1.0)), "fit": bool(e.get("model_fit", true))})
+			"scale": float(e.get("model_scale", 1.0)), "fit": bool(e.get("model_fit", true)),
+			"auto_rig": bool(e.get("model_autorig", true))})
 
 
 func _character(id: String) -> CharacterData:
@@ -552,8 +578,9 @@ func _unique_id(base: String) -> String:
 func _spec() -> Array:
 	var model := [
 		["", "3D MODEL", "head"],
-		["model_source", "Model file (.glb .gltf .fbx)", "file", ["models", "model"]],
+		["model_source", "Model file (.glb .gltf .fbx .blend .obj .dae)", "file", ["models", "model"]],
 		["model_fit", "Auto-fit: scale to the height, feet on the floor", "bool"],
+		["model_autorig", "Auto-rig it when it has no skeleton", "bool"],
 		["model_height", "Height (m)", "float", [0.2, 10.0, 0.05]],
 		["model_yaw", "Model faces", "enum", [["+Z  (Unity / Mixamo)", 0.0], ["-Z  (turn it 180°)", 180.0], ["+X  (turn -90°)", -90.0], ["-X  (turn 90°)", 90.0]]],
 		["model_scale", "Scale (when auto-fit is off)", "float", [0.001, 1000.0, 0.01]],
@@ -810,7 +837,7 @@ func _put(value, prop: String) -> void:
 		entry["id"] = _unique_id(AnimClip.slug(str(value)))
 		if _id_edit:
 			_id_edit.text = entry.id
-	_refresh_preview(prop in ["model_height", "model_yaw", "model_fit", "model_scale", "body_color"])
+	_refresh_preview(prop in ["model_height", "model_yaw", "model_fit", "model_scale", "model_autorig", "body_color"])
 
 
 func _put_int(value: float, prop: String) -> void:
@@ -833,7 +860,7 @@ func _on_enum(v, prop: String) -> void:
 		var keep := entry.duplicate()
 		entry = _defaults(str(v))
 		for k in ["display_name", "id", "description", "card_face", "card_art", "portrait", "body_color", "model_source",
-				"model_yaw", "model_fit", "model_scale", "animations", "is_free", "bloodpoint_cost", "shard_cost"]:
+				"model_yaw", "model_fit", "model_scale", "model_autorig", "animations", "is_free", "bloodpoint_cost", "shard_cost"]:
 			if keep.has(k):
 				entry[k] = keep[k]
 		entry["role"] = str(v)
@@ -865,8 +892,8 @@ func _choose_file(prop: String, file_kind: String) -> void:
 func _bring_file(path: String, prop: String, file_kind: String) -> void:
 	if path == "" or prop == "":
 		return
-	var sub := {"model": "models", "image": "art", "audio": "audio", "script": "scripts"}.get(file_kind, "art") as String
-	var res := Lib.bring_in(path, _chapter_path(sub))
+	var sub := {"model": "model", "image": "art", "audio": "audio", "script": ""}.get(file_kind, "art") as String
+	var res := Lib.bring_in(path, _home().path_join(sub))
 	if res == "":
 		ws.status("Could not copy %s into the project." % path.get_file(), true)
 		return
@@ -892,8 +919,7 @@ func _set_file(res: String, prop: String) -> void:
 
 func _new_script(prop: String, base: String) -> void:
 	var id := str(entry.get("id", "card"))
-	var folder := {"PerkEffect": "perks", "ItemEffect": "items"}.get(base, "characters") as String
-	var path: String = _chapter_path(folder).path_join(id + ("_power" if base == "KillerPower" else ("_ability" if base == "SurvivorAbility" else "")) + ".gd")
+	var path: String = _home().path_join(id + ("_power" if base == "KillerPower" else ("_ability" if base == "SurvivorAbility" else "")) + ".gd")
 	if not FileAccess.file_exists(path):
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 		var f := FileAccess.open(path, FileAccess.WRITE)
@@ -1051,16 +1077,20 @@ func _refresh_preview(model_changed := false) -> void:
 			model = ch.model_scene
 		var rig := _stage.show_model(model, float(entry.get("model_height", 1.8)), Lib.to_color(entry.get("body_color", ""), Color(0.6, 0.6, 0.65)), ch.animations if ch else {})
 		rig.pose = _preview_pose
-		if rig.skel:
+		if rig.skel and bool(Lib.fit_of(model).get("auto_rigged", false)):
+			_rig_info.text = "Auto-rigged: the model had no skeleton, so the Workshop built one (hips, spine, head, arms, legs) and skinned the mesh to it. Try the poses; if left and right look swapped, change \"Model faces\"."
+		elif rig.skel:
 			var all_roles: Array = rig.posable_roles()
 			var fingers: int = all_roles.filter(func(x): return AnimClip.FINGER_ROLES.has(x)).size()
 			var found: int = all_roles.size() - fingers
 			_rig_info.text = "Skeleton: %d of 16 body joints and %d of 30 finger joints recognised%s" % [found, fingers,
 					"" if found >= 12 else ". The rig may not move every limb (it looks for bone names like LeftArm, mixamorig:LeftUpLeg, Left knee …)."]
 		elif model:
-			_rig_info.text = "This model has no skeleton, so it can't be animated. Use a rigged humanoid model."
+			_rig_info.text = "This model has no skeleton, so it can't be animated. Tick \"Auto-rig it when it has no skeleton\" or use a rigged humanoid model."
 		else:
 			_rig_info.text = "No model: the game shows the mannequin in this colour."
+		if bool(Lib.fit_of(model).get("uprighted", false)) and _rig_info.text != "":
+			_rig_info.text += " The model came in upside down or on its side, so the Workshop stood it upright."
 	else:
 		_stage.clear()
 		_rig_info.text = ""
@@ -1099,22 +1129,18 @@ func _save() -> bool:
 	var path := _path
 	if path == "":
 		match kind:
-			"characters":
-				path = _chapter_path("characters").path_join(id + ".tres")
 			"skins":
-				path = _chapter_path("characters").path_join("skin_" + id + ".tres")
-			"perks":
-				path = _chapter_path("perks").path_join(id + ".tres")
-			"items":
-				path = _chapter_path("items").path_join(id + ".tres")
+				path = _home().path_join("skin_" + id + ".tres")
+			_:
+				path = _home().path_join(id + ".tres")
 		if FileAccess.file_exists(path):
 			ws.status("%s already exists. Change the ID." % path, true)
 			return false
 	# the model: a fitted scene next to the card's models, or the model file itself
 	var model: PackedScene = null
 	if kind in ["characters", "skins"] and str(entry.get("model_source", "")) != "":
-		if _needs_fit(entry):
-			var mp: String = _model_path if _model_path != "" else _chapter_path("models").path_join(id + "_model.tscn")
+		if _needs_bake(entry):
+			var mp: String = _model_path if _model_path != "" else _home().path_join("model").path_join(id + "_model.tscn")
 			var ps := _model_for(entry)
 			if ps and Lib.save(ps, mp) == OK:
 				_model_path = mp
@@ -1123,7 +1149,7 @@ func _save() -> bool:
 				ws.status("Could not save the fitted model scene.", true)
 				return false
 		else:
-			model = load(str(entry.model_source))
+			model = Lib.model_scene(str(entry.model_source))
 	_apply(r, entry, model)
 	if r is KillerData:
 		var h := float(entry.get("model_height", 2.3))
@@ -1142,13 +1168,44 @@ func _save() -> bool:
 		sk.is_free = true
 		sk.bloodpoint_cost = 0
 		sk.body_color = Lib.to_color(entry.get("body_color", ""), sk.body_color)
-		Lib.save(sk, _chapter_path("characters").path_join("skin_%s_default.tres" % id))
+		Lib.save(sk, Lib.home_of(_chapter, "skins", sk.id, id).path_join("skin_%s_default.tres" % id))
 	_id_touched = true
 	_dirty = false
 	ws.status("Saved %s. It's in the game the next time you press Play." % path)
 	_build_form()
 	_rebuild_list()
+	_tidy_after_save()
 	return true
+
+
+var _tidying := false
+
+
+## Put the card and the files only it uses into its own folder (renamed cards,
+## models picked from elsewhere in the project ...). Shared files stay put.
+func _tidy_after_save() -> void:
+	if _path == "":
+		return
+	var moves := Lib.tidy_plan([_path])
+	if moves.is_empty():
+		return
+	_tidying = true
+	_busy = true
+	ws.status("Sorting %d file(s) into %s…" % [moves.size(), Lib.home_of_card(_path, load(_path))])
+	var done := Lib.tidy_apply(moves)
+	await Lib.after_tidy(done)
+	_busy = false
+	_tidying = false
+	if done.is_empty():
+		return
+	_path = done.get(_path, _path)
+	_model_path = done.get(_model_path, _model_path)
+	for k in entry.keys():
+		if entry[k] is String and done.has(entry[k]):
+			entry[k] = done[entry[k]]
+	ws.status("Saved. Its files are in %s." % _path.get_base_dir())
+	_build_form()
+	_rebuild_list()
 
 
 func _has_default_skin(char_id: String) -> bool:
@@ -1217,5 +1274,7 @@ func _do_delete(also: PackedStringArray, path: String) -> void:
 func _test() -> void:
 	if (_dirty or _path == "") and not _save():
 		return
+	while _tidying:
+		await get_tree().process_frame
 	Lib.play_test("-- --as=%s" % entry.id)
 	ws.status("Running the game as %s (bots in the other seats)…" % entry.display_name)

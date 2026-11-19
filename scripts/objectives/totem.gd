@@ -39,6 +39,13 @@ func _ready() -> void:
 	_light.light_energy = 0.8
 	_light.position = Vector3(0, 0.5, 0)
 	add_child(_light)
+	use_style("totem")
+	if look:
+		look.set_on("lit", true)
+
+
+func approach_points() -> Array:
+	return [Vector3(0, 0, -0.65), Vector3(0, 0, 0.65), Vector3(0.65, 0, 0), Vector3(-0.65, 0, 0)]
 
 
 func survivor_action(s) -> Dictionary:
@@ -70,5 +77,9 @@ func apply_state(v: int) -> void:
 
 func _lit(on: bool) -> void:
 	_light.visible = on
+	if look:
+		look.set_on("lit", on)
+		if look.style.hide_builtin:
+			return              # the model has its own candles
 	for f in _flames:
 		(f as Node3D).visible = on

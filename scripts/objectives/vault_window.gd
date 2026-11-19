@@ -18,6 +18,7 @@ func _ready() -> void:
 	for x in [-0.95, 0.95]:
 		add_solid(Vector3(0.2, 2.5, 0.38), Vector3(x, 1.25, 0))
 	add_solid(Vector3(2.1, 0.25, 0.38), Vector3(0, 2.45, 0))
+	use_style("window")
 
 
 func survivor_action(s) -> Dictionary:
@@ -34,3 +35,7 @@ func killer_action(k) -> Dictionary:
 
 func blocks_path() -> bool:
 	return true
+
+
+func pass_half_width() -> float:
+	return 0.8

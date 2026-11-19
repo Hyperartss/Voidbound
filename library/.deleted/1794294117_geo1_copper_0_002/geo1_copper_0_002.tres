@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cqhnivt3sp7ym"]
+
+[ext_resource type="PackedScene" uid="uid://diadqv64p4hee" path="res://library/props/Items/untitled/parts/geo1_copper_0_002/geo1_copper_0_002.scn" id="1_lojf6"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_5le6q"]
+[ext_resource type="Texture2D" uid="uid://dag77kpm0uh4m" path="res://library/props/Items/untitled/parts/geo1_copper_0_002/geo1_copper_0_002_thumb.png" id="3_5le6q"]
+
+[resource]
+script = ExtResource("2_5le6q")
+id = "untitled_geo1_copper_0_002"
+display_name = "geo1 copper 0 002"
+category = "Items"
+tags = PackedStringArray("props", "city", "nyc", "buildings", "source", "untitled", "geo1", "copper")
+scene = ExtResource("1_lojf6")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city-nyc-buildings/source/Untitled.glb › geo1_copper_0_002"
+scale = 0.01
+thumbnail = ExtResource("3_5le6q")
+part_of = "res://library/props/Items/untitled/untitled.tres"

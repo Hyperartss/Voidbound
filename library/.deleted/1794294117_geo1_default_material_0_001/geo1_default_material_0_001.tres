@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://01814hyc2tqc"]
+
+[ext_resource type="PackedScene" uid="uid://dsju24khhdiea" path="res://library/props/Items/untitled/parts/geo1_default_material_0_001/geo1_default_material_0_001.scn" id="1_ql4ot"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_dl7rj"]
+[ext_resource type="Texture2D" uid="uid://b1d7gi4rmlulm" path="res://library/props/Items/untitled/parts/geo1_default_material_0_001/geo1_default_material_0_001_thumb.png" id="3_dl7rj"]
+
+[resource]
+script = ExtResource("2_dl7rj")
+id = "untitled_geo1_default_material_0_001"
+display_name = "geo1 default material 0 001"
+category = "Items"
+tags = PackedStringArray("props", "city", "nyc", "buildings", "source", "untitled", "geo1", "default", "material")
+scene = ExtResource("1_ql4ot")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city-nyc-buildings/source/Untitled.glb › geo1_default_material_0_001"
+scale = 0.01
+thumbnail = ExtResource("3_dl7rj")
+part_of = "res://library/props/Items/untitled/untitled.tres"

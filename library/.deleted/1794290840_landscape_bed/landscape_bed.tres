@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cdmetj5xdfmc1"]
+
+[ext_resource type="PackedScene" uid="uid://ba68nqvhln11j" path="res://library/props/Items/city_props_pack_vol_2/parts/landscape_bed/landscape_bed.scn" id="1_1em1w"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_xtt6i"]
+[ext_resource type="Texture2D" uid="uid://bikdt6mfthbu6" path="res://library/props/Items/city_props_pack_vol_2/parts/landscape_bed/landscape_bed_thumb.png" id="3_xtt6i"]
+
+[resource]
+script = ExtResource("2_xtt6i")
+id = "city_props_pack_vol_2_landscape_bed"
+display_name = "landscape bed"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "landscape", "bed")
+scene = ExtResource("1_1em1w")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › landscape_bed"
+thumbnail = ExtResource("3_xtt6i")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

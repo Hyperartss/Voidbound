@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bhqiqjo8jbh03"]
+
+[ext_resource type="PackedScene" uid="uid://mf2duu1okym4" path="res://library/props/Clutter/stormdrain/stormdrain.scn" id="1_mq4nh"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_5y85v"]
+[ext_resource type="Texture2D" uid="uid://84nt0w63iaj4" path="res://library/props/Clutter/stormdrain/stormdrain_thumb.png" id="3_5y85v"]
+
+[resource]
+script = ExtResource("2_5y85v")
+id = "citypropscollection_stormdrain"
+display_name = "StormDrain"
+category = "Clutter"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "stormdrain")
+scene = ExtResource("1_mq4nh")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › StormDrain"
+thumbnail = ExtResource("3_5y85v")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

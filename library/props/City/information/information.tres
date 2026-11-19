@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dl0o41kykqj75"]
+
+[ext_resource type="PackedScene" uid="uid://ct5mlh06dx0kv" path="res://library/props/City/information/information.scn" id="1_gmtpj"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_rgx56"]
+[ext_resource type="Texture2D" uid="uid://x73wmhmwdujc" path="res://library/props/City/information/information_thumb.png" id="3_rgx56"]
+
+[resource]
+script = ExtResource("2_rgx56")
+id = "city_props_pack_vol_2_information"
+display_name = "information"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "information")
+scene = ExtResource("1_gmtpj")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › information"
+thumbnail = ExtResource("3_rgx56")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

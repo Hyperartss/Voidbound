@@ -4,7 +4,6 @@
 [ext_resource type="Resource" uid="uid://bgd71h74ccsvk" path="res://chapters/base/anims/default_idle.tres" id="1_r8icc"]
 [ext_resource type="Texture2D" uid="uid://c5fqhgqbplc3r" path="res://chapters/re2/art/mrx_card.png" id="2"]
 [ext_resource type="Resource" uid="uid://cbra3nynq7plo" path="res://chapters/base/anims/default_move.tres" id="2_hjdhc"]
-[ext_resource type="Texture2D" uid="uid://bco8ceib1vccc" path="res://chapters/re2/art/mrx_portrait.png" id="3"]
 [ext_resource type="Resource" uid="uid://35bj8ljfg7kj" path="res://chapters/base/anims/default_run.tres" id="3_nnqqj"]
 [ext_resource type="PackedScene" uid="uid://djueqftljpc67" path="res://assets/characters/mrx.glb" id="4"]
 [ext_resource type="Resource" uid="uid://bt5bdo4lfxw8g" path="res://chapters/base/anims/default_crouch.tres" id="4_3gxtt"]
@@ -23,7 +22,7 @@ move_speed = 4.4
 attack_range = 3.0
 attack_angle = 85.0
 attack_cooldown = 2.5
-camera_position = Vector3(0, 2.5, 0.1)
+camera_position = Vector3(0, 2.47, 0.1)
 body_height = 2.6
 power_name = "WIP"
 power_description = "WIP"
@@ -31,9 +30,8 @@ id = "mrx"
 display_name = "Mr. X"
 description = "An Unrelenting Killer, able to weaponize the Chase itself and become inevitably unstoppable, being able to resist any attempts of harm and hit survivors so hard that they get knocked back into a corner, limiting their escape."
 role = 0
-card_art = ExtResource("2")
-portrait = ExtResource("3")
-body_color = Color(0.2, 0.2, 0.22, 1)
+card_face = ExtResource("2")
+body_color = Color(0.2, 0.2, 0.21960784, 1)
 model_scene = ExtResource("4")
 animations = {
 "carried": ExtResource("8_wh11p"),

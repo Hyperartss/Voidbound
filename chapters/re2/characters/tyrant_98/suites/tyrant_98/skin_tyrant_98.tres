@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkinData" format=3 uid="uid://bjgm7rbfv33b5"]
+
+[ext_resource type="Script" uid="uid://cusod5u4ldi85" path="res://scripts/data/skin_data.gd" id="1_o1y80"]
+
+[resource]
+script = ExtResource("1_o1y80")
+id = "tyrant_98"
+display_name = "Tyrant 98'"
+character_id = "tyrant_98"
+body_color = Color(0.6, 0.6, 0.6509804, 1)
+bloodpoint_cost = 0
+is_free = true

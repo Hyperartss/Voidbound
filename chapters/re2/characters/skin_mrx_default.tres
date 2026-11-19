@@ -1,12 +1,16 @@
-[gd_resource type="Resource" script_class="SkinData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SkinData" format=3 uid="uid://d1rnn7hcowg5o"]
 
-[ext_resource type="Script" path="res://scripts/data/skin_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://cusod5u4ldi85" path="res://scripts/data/skin_data.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://c5fqhgqbplc3r" path="res://chapters/re2/art/mrx_card.png" id="1_j4m4d"]
 
 [resource]
 script = ExtResource("1")
 id = "mrx_default"
 display_name = "Default"
+description = "Remake timelines first appearence for T-00."
 character_id = "mrx"
 is_default = true
-is_free = true
+body_color = Color(0.6, 0.6, 0.6509804, 1)
+card_face = ExtResource("1_j4m4d")
 bloodpoint_cost = 0
+is_free = true

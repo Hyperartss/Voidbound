@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://ci6axrs1nc3l2"]
+
+[ext_resource type="PackedScene" uid="uid://ca0182nis2s2y" path="res://library/props/Items/citypropscollection/parts/trashcommercial/trashcommercial.scn" id="1_5kf6l"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_n3hci"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/trashcommercial/trashcommercial_thumb.png" id="3_n3hci"]
+
+[resource]
+script = ExtResource("2_n3hci")
+id = "citypropscollection_trashcommercial"
+display_name = "TrashCommercial"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "trashcommercial")
+scene = ExtResource("1_5kf6l")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › TrashCommercial"
+thumbnail = ExtResource("3_n3hci")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

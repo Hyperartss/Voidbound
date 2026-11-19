@@ -9,12 +9,14 @@ var index := 0
 var occupant = null        # Survivor (host)
 var occupant_index := -1   # replicated
 var aura: MeshInstance3D
+var look: ObjectLook = null     # the model made in the Workshop's OBJECTS tab (null = built-in)
 
 
 func _ready() -> void:
 	add_to_group("hooks")
 	var model: Node3D = load(MODEL).instantiate()
 	add_child(model)
+	look = ObjectLook.attach(self, "hook", [model])
 	var body := StaticBody3D.new()
 	body.collision_layer = Game.L_WORLD
 	var cs := CollisionShape3D.new()
@@ -35,6 +37,11 @@ func _ready() -> void:
 	aura.material_override = Game.aura_mat(Color(1.0, 0.25, 0.2))
 	aura.visible = false
 	add_child(aura)
+
+
+func _process(_delta: float) -> void:
+	if look:
+		look.set_on("occupied", occupant != null or occupant_index >= 0)
 
 
 func is_free() -> bool:

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dudbphevlqo2a"]
+
+[ext_resource type="PackedScene" uid="uid://b2umavu4lv72" path="res://library/props/Items/citypropscollection/parts/trashcancap/trashcancap.scn" id="1_8sqn8"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_1mtxt"]
+[ext_resource type="Texture2D" uid="uid://d3lbjs8rj3urr" path="res://library/props/Items/citypropscollection/parts/trashcancap/trashcancap_thumb.png" id="3_1mtxt"]
+
+[resource]
+script = ExtResource("2_1mtxt")
+id = "citypropscollection_trashcancap"
+display_name = "TrashCanCap"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "trashcancap")
+scene = ExtResource("1_8sqn8")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › TrashCanCap"
+thumbnail = ExtResource("3_1mtxt")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

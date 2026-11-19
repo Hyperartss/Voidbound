@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bai5hm0rr8i14"]
+
+[ext_resource type="PackedScene" uid="uid://bs26qe27325lk" path="res://library/props/Items/citypropscollection/parts/postbarrier2/postbarrier2.scn" id="1_16rdd"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_4wd0v"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/postbarrier2/postbarrier2_thumb.png" id="3_4wd0v"]
+
+[resource]
+script = ExtResource("2_4wd0v")
+id = "citypropscollection_postbarrier2"
+display_name = "PostBarrier2"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "postbarrier2")
+scene = ExtResource("1_16rdd")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › PostBarrier2"
+thumbnail = ExtResource("3_4wd0v")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

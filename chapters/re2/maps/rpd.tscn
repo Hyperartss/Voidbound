@@ -2,6 +2,19 @@
 
 [ext_resource type="PackedScene" uid="uid://bcinbtqfiyxcs" path="res://assets/maps/rpd.glb" id="1"]
 [ext_resource type="NavigationMesh" uid="uid://dhd4ryjq2g5l0" path="res://chapters/re2/maps/rpd_nav.res" id="2"]
+[ext_resource type="ArrayMesh" uid="uid://bynoe5ue6400f" path="res://chapters/re2/maps/rpd_parts/rpd3_cut_2.res" id="2_d3b6a"]
+[ext_resource type="PackedScene" uid="uid://bs5sf8nuik55a" path="res://library/props/Furniture/bench_2/bench.scn" id="2_rsqk8"]
+[ext_resource type="PackedScene" uid="uid://lc1lyr5wilgl" path="res://library/props/Furniture/trashcanlarge/trashcanlarge.scn" id="3_8elrm"]
+[ext_resource type="ArrayMesh" uid="uid://dxlen3j1sa4xp" path="res://chapters/re2/maps/rpd_parts/rpd3_rest_5.res" id="3_k2tlb"]
+[ext_resource type="ArrayMesh" uid="uid://bv0nrirg7ok7n" path="res://chapters/re2/maps/rpd_parts/rpd3_joined.res" id="4_55i8l"]
+[ext_resource type="PackedScene" uid="uid://c16wx10feuhv3" path="res://library/props/Nature/planter/planter.scn" id="4_aqnmv"]
+[ext_resource type="PackedScene" uid="uid://bfodx8ehvw6in" path="res://library/props/Clutter/tarp/tarp.scn" id="5_5rbr2"]
+[ext_resource type="PackedScene" uid="uid://teal5wpxbk6n" path="res://library/props/Clutter/pallet1/pallet1.scn" id="6_f7np7"]
+[ext_resource type="PackedScene" uid="uid://by8ixeunmpun7" path="res://library/props/Clutter/pallet2/pallet2.scn" id="7_d3b6a"]
+[ext_resource type="PackedScene" uid="uid://dptup4r35wacj" path="res://library/props/City/dumpster/dumpster.scn" id="8_k2tlb"]
+[ext_resource type="PackedScene" uid="uid://cpdl1veh76xf8" path="res://library/props/City/utility/utility.scn" id="9_55i8l"]
+[ext_resource type="PackedScene" uid="uid://c2nyjfqgo6yuw" path="res://library/props/City/rail_short/rail_short.scn" id="10_aqnmv"]
+[ext_resource type="PackedScene" uid="uid://c6ogpsi7qyf1r" path="res://library/props/City/utility_2/utility.scn" id="11_5rbr2"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.12, 0.14, 0.22, 1)
@@ -26,6 +39,126 @@ fog_density = 0.06
 
 [node name="Model" parent="." unique_id=148028214 instance=ExtResource("1")]
 transform = Transform3D(-0.95, 0, 1.16341e-16, 0, 0.95, 0, -1.16341e-16, 0, -0.95, 0, 0, 0)
+
+[node name="rpd3" parent="Model/rpd2" parent_id_path=PackedInt32Array(148028214, 640605733) index="0" unique_id=1409555275]
+visible = false
+metadata/vb_removed = true
+
+[node name="rpd3_cut" type="MeshInstance3D" parent="Model/rpd2" parent_id_path=PackedInt32Array(148028214, 640605733) index="1" unique_id=841295565]
+transform = Transform3D(70.71068, 70.71068, 8.429372e-06, 0, -1.1920935e-05, 99.99999, 70.710686, -70.71068, -8.42937e-06, -1.6661961, 6.297155, 18.897263)
+mesh = ExtResource("2_d3b6a")
+metadata/vb_added = true
+
+[node name="rpd3_rest" type="MeshInstance3D" parent="Model/rpd2" parent_id_path=PackedInt32Array(148028214, 640605733) index="2" unique_id=1228617021]
+transform = Transform3D(100, 0, 0, 0, -1.192093e-05, 99.99999, 0, -99.99999, -1.192093e-05, 0, 0, 0)
+mesh = ExtResource("3_k2tlb")
+metadata/vb_added = true
+
+[node name="rpd3_joined" type="MeshInstance3D" parent="Model/rpd2" parent_id_path=PackedInt32Array(148028214, 640605733) index="3" unique_id=1621629492]
+transform = Transform3D(-70.71069, -70.71068, -8.429373e-06, 2.8197064e-21, -1.1920935e-05, 99.999985, -70.71068, 70.71068, 8.429374e-06, 1.4407811, 6.2971563, 17.97171)
+mesh = ExtResource("4_55i8l")
+metadata/vb_added = true
+
+[node name="Props" type="Node3D" parent="Model" unique_id=1964530443]
+
+[node name="bench" parent="Model/Props" unique_id=807520661 instance=ExtResource("2_rsqk8")]
+transform = Transform3D(1.0525533, 0, -0.0128420135, 0, 1.0526316, 0, 0.0128420135, 0, 1.0525533, 28.648325, 3.3800027, 27.3506)
+metadata/vb_prop = "res://library/props/Furniture/bench_2/bench.tres"
+
+[node name="bench2" parent="Model/Props" unique_id=1238191222 instance=ExtResource("2_rsqk8")]
+transform = Transform3D(1.0523909, 0, -0.022509476, 0, 1.0526316, 0, 0.022509476, 0, 1.0523909, 25.789474, 3.380002, 27.368422)
+metadata/vb_prop = "res://library/props/Furniture/bench_2/bench.tres"
+
+[node name="trashcanlarge" parent="Model/Props" unique_id=560415826 instance=ExtResource("3_8elrm")]
+transform = Transform3D(0.018717805, 0, -1.0524652, 0, 1.0526316, 0, 1.0524652, 0, 0.018717805, 23.684212, 3.3800037, 27.368422)
+metadata/vb_prop = "res://library/props/Furniture/trashcanlarge/trashcanlarge.tres"
+
+[node name="planter" parent="Model/Props" unique_id=1850068559 instance=ExtResource("4_aqnmv")]
+transform = Transform3D(-0.70287687, 0, 0.7835799, 0, 1.0526316, 0, -0.7835799, 0, -0.70287687, 31.052633, 3.380002, 27.368422)
+metadata/vb_prop = "res://library/props/Nature/planter/planter.tres"
+
+[node name="tarp2" parent="Model/Props" unique_id=1128404493 instance=ExtResource("5_5rbr2")]
+transform = Transform3D(-0.82501495, 0, -1.3239903, 0, 1.56, 0, 1.3239903, 0, -0.82501495, 42.23445, 3.3700025, 23.640873)
+metadata/vb_prop = "res://library/props/Clutter/tarp/tarp.tres"
+
+[node name="pallet1" parent="Model/Props" unique_id=379125105 instance=ExtResource("6_f7np7")]
+transform = Transform3D(0.049434263, 0, -1.0514702, 0, 1.0526316, 0, 1.0514702, 0, 0.049434263, 45.26316, 3.370003, 24.210527)
+metadata/vb_prop = "res://library/props/Clutter/pallet1/pallet1.tres"
+
+[node name="pallet2" parent="Model/Props" unique_id=1412852025 instance=ExtResource("6_f7np7")]
+transform = Transform3D(-0.6988433, 0, -0.7871794, 0, 1.0526316, 0, 0.7871794, 0, -0.6988433, 45.26316, 3.5131288, 23.684212)
+metadata/vb_prop = "res://library/props/Clutter/pallet1/pallet1.tres"
+
+[node name="pallet3" parent="Model/Props" unique_id=894509013 instance=ExtResource("6_f7np7")]
+transform = Transform3D(-0.93291014, 0, 0.48755726, 0, 1.0526316, 0, -0.48755726, 0, -0.93291014, 45.14128, 3.370003, 22.966415)
+metadata/vb_prop = "res://library/props/Clutter/pallet1/pallet1.tres"
+
+[node name="pallet4" parent="Model/Props" unique_id=293489152 instance=ExtResource("7_d3b6a")]
+transform = Transform3D(-0.29188338, 0, 1.0113543, 0, 1.0526316, 0, -1.0113543, 0, -0.29188338, 45.26316, 3.656254, 23.684212)
+metadata/vb_prop = "res://library/props/Clutter/pallet2/pallet2.tres"
+
+[node name="dumpster" parent="Model/Props" unique_id=906335919 instance=ExtResource("8_k2tlb")]
+transform = Transform3D(-1.0519313, 0, -0.038392425, 0, 1.0526316, 0, 0.038392425, 0, -1.0519313, 54.736843, 3.3300004, 3.8322155)
+metadata/vb_prop = "res://library/props/City/dumpster/dumpster.tres"
+
+[node name="dumpster2" parent="Model/Props" unique_id=913855650 instance=ExtResource("8_k2tlb")]
+transform = Transform3D(-1.0474224, 0, -0.10459342, 0, 1.0526316, 0, 0.10459342, 0, -1.0474224, 54.736843, 3.3299997, 6.046389)
+metadata/vb_prop = "res://library/props/City/dumpster/dumpster.tres"
+
+[node name="dumpster3" parent="Model/Props" unique_id=1306187608 instance=ExtResource("8_k2tlb")]
+transform = Transform3D(-1.0514867, 0, -0.049082607, 0, 1.0526316, 0, 0.049082607, 0, -1.0514867, 54.736843, 3.33, 8.255205)
+metadata/vb_prop = "res://library/props/City/dumpster/dumpster.tres"
+
+[node name="dumpster4" parent="Model/Props" unique_id=1380761606 instance=ExtResource("8_k2tlb")]
+transform = Transform3D(-1.0288154, 0, -0.22264814, 0, 1.0526316, 0, 0.22264814, 0, -1.0288154, 54.736843, 3.3300009, 10.526316)
+metadata/vb_prop = "res://library/props/City/dumpster/dumpster.tres"
+
+[node name="utility" parent="Model/Props" unique_id=95788532 instance=ExtResource("9_55i8l")]
+transform = Transform3D(0.9928505, 0, 0.34968832, 0, 1.0526316, 0, -0.34968832, 0, 0.9928505, 50.88034, 11.179999, 0.15033361)
+metadata/vb_prop = "res://library/props/City/utility/utility.tres"
+
+[node name="tarp3" parent="Model/Props" unique_id=1850713292 instance=ExtResource("5_5rbr2")]
+transform = Transform3D(-0.33657813, 0, -1.5232581, 0, 1.56, 0, 1.5232581, 0, -0.33657813, 38.818035, 3.3800023, 23.684212)
+metadata/vb_prop = "res://library/props/Clutter/tarp/tarp.tres"
+
+[node name="pallet5" parent="Model/Props" unique_id=584499870 instance=ExtResource("6_f7np7")]
+transform = Transform3D(0.5479808, 1.5379773, -0.2999056, -1.3491402, 0.624681, 0.7383735, 0.79695624, 7.420778e-08, 1.4561806, 17.822357, 4.4195657, 18.356949)
+metadata/vb_prop = "res://library/props/Clutter/pallet1/pallet1.tres"
+
+[node name="pallet6" parent="Model/Props" unique_id=1888569524 instance=ExtResource("6_f7np7")]
+transform = Transform3D(0.5479808, 1.5379773, -0.2999056, -1.3491402, 0.624681, 0.7383735, 0.79695624, 7.420778e-08, 1.4561806, 17.894737, 4.4195657, 20.526316)
+metadata/vb_prop = "res://library/props/Clutter/pallet1/pallet1.tres"
+
+[node name="tarp4" parent="Model/Props" unique_id=441287734 instance=ExtResource("5_5rbr2")]
+transform = Transform3D(-0.82501495, 0, -1.3239903, 0, 1.56, 0, 1.3239903, 0, -0.82501495, 51.05264, 3.3700025, 23.249678)
+metadata/vb_prop = "res://library/props/Clutter/tarp/tarp.tres"
+
+[node name="tarp5" parent="Model/Props" unique_id=951410493 instance=ExtResource("5_5rbr2")]
+transform = Transform3D(-1.1264977, 0, -1.0791682, 0, 1.56, 0, 1.0791682, 0, -1.1264977, 51.57895, 3.3700025, 20.049921)
+metadata/vb_prop = "res://library/props/Clutter/tarp/tarp.tres"
+
+[node name="tarp6" parent="Model/Props" unique_id=875442925 instance=ExtResource("5_5rbr2")]
+transform = Transform3D(-0.93027514, 0, -1.2522738, 0, 1.56, 0, 1.2522738, 0, -0.93027514, 54.736843, 3.3700025, 20.526321)
+metadata/vb_prop = "res://library/props/Clutter/tarp/tarp.tres"
+
+[node name="tarp7" parent="Model/Props" unique_id=681859684 instance=ExtResource("5_5rbr2")]
+transform = Transform3D(-1.1380241, -0.23607801, -1.0405624, -0.010701388, 1.5237864, -0.3340062, 1.066953, -0.23652008, -1.1132259, 54.49458, 3.3700025, 23.920444)
+metadata/vb_prop = "res://library/props/Clutter/tarp/tarp.tres"
+
+[node name="rail_short" parent="Model/Props" unique_id=1095448188 instance=ExtResource("10_aqnmv")]
+transform = Transform3D(0.38040766, 0, 0.9814904, 0, 1.0526316, 0, -0.9814904, 0, 0.38040766, -5.789474, 3.380004, 30.000002)
+metadata/vb_prop = "res://library/props/City/rail_short/rail_short.tres"
+metadata/vb_collision = "mesh"
+
+[node name="utility2" parent="Model/Props" unique_id=589998179 instance=ExtResource("11_5rbr2")]
+transform = Transform3D(-1.0524434, 0, 0.019914586, 0, 1.0526316, 0, -0.019914586, 0, -1.0524434, -5.7894745, 3.4000044, 35.263165)
+metadata/vb_prop = "res://library/props/City/utility_2/utility.tres"
+metadata/vb_collision = "mesh"
+
+[node name="rail_short2" parent="Model/Props" unique_id=2059340876 instance=ExtResource("10_aqnmv")]
+transform = Transform3D(-0.9678392, 0, 0.41390976, 0, 1.0526316, 0, -0.41390976, 0, -0.9678392, -7.8947387, 3.3800046, 32.10681)
+metadata/vb_prop = "res://library/props/City/rail_short/rail_short.tres"
+metadata/vb_collision = "mesh"
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1833376588]
 transform = Transform3D(-0.789352, -0.49998, 0.356291, 0, 0.580334, 0.814379, -0.613941, 0.642832, -0.458088, 0, 30, 0)
@@ -114,7 +247,7 @@ transform = Transform3D(0.86864024, 0, 0.4954433, 0, 1, 0, -0.4954433, 0, 0.8686
 gizmo_extents = 1.0
 
 [node name="Generator10" type="Marker3D" parent="Markers" unique_id=1982500532 groups=["spot_generator"]]
-transform = Transform3D(0.26518714, 0, 0.964197, 0, 1, 0, -0.964197, 0, 0.26518714, -36, 3.2015026, -20.5)
+transform = Transform3D(0.006598577, 0, 0.99997824, 0, 1, 0, -0.99997824, 0, 0.006598577, -35.51389, 3.2015026, -19.583332)
 gizmo_extents = 1.0
 
 [node name="Generator11" type="Marker3D" parent="Markers" unique_id=1953142850 groups=["spot_generator"]]
@@ -130,7 +263,7 @@ transform = Transform3D(-0.7494062, 0, 0.6621105, 0, 1, 0, -0.6621105, 0, -0.749
 gizmo_extents = 1.0
 
 [node name="Generator12" type="Marker3D" parent="Markers" unique_id=1862822960 groups=["spot_generator"]]
-transform = Transform3D(0.9933186, 0, -0.115404025, 0, 1, 0, 0.115404025, 0, 0.9933186, -31.5, 3.2110023, -23.5)
+transform = Transform3D(0.9933186, 0, -0.115404025, 0, 1, 0, 0.115404025, 0, 0.9933186, -33.60125, 3.2110023, -23.5)
 gizmo_extents = 1.0
 
 [node name="Generator13" type="Marker3D" parent="Markers" unique_id=1237554759 groups=["spot_generator"]]
@@ -177,4 +310,134 @@ gizmo_extents = 1.0
 transform = Transform3D(-0.018924914, 0, 0.9998209, 0, 1, 0, -0.9998209, 0, -0.018924914, 1.6723171, 3.2109993, 1)
 gizmo_extents = 1.0
 
+[node name="Window4" type="Marker3D" parent="Markers" unique_id=1533614655 groups=["spot_window"]]
+transform = Transform3D(-0.99999857, 0, -0.0016735494, 0, 1, 0, 0.0016735494, 0, -0.99999857, -18.046165, 3.2015026, -22.220194)
+gizmo_extents = 1.0
+
+[node name="Pallet2" type="Marker3D" parent="Markers" unique_id=1380108197 groups=["spot_pallet"]]
+transform = Transform3D(-0.02310906, 0, -0.999733, 0, 1, 0, 0.999733, 0, -0.02310906, -49.5, 3.2015004, -16)
+gizmo_extents = 1.0
+
+[node name="Window5" type="Marker3D" parent="Markers" unique_id=1099673036 groups=["spot_window"]]
+transform = Transform3D(-0.01000613, 0, 0.99994993, 0, 1, 0, -0.99994993, 0, -0.01000613, -51.022484, 11.25, -8)
+gizmo_extents = 1.0
+
+[node name="Window6" type="Marker3D" parent="Markers" unique_id=1973170254 groups=["spot_window"]]
+transform = Transform3D(-0.082526565, 0, 0.9965888, 0, 1, 0, -0.9965888, 0, -0.082526565, 5.5, 3.295756, -28.5)
+gizmo_extents = 1.0
+
+[node name="Locker1" type="Marker3D" parent="Markers" unique_id=464318811 groups=["spot_locker"]]
+transform = Transform3D(0.97704315, 0, 0.21304156, 0, 1, 0, -0.21304156, 0, 0.97704315, 33.5, 3.2015014, -14.5)
+gizmo_extents = 1.0
+
+[node name="Locker2" type="Marker3D" parent="Markers" unique_id=553636564 groups=["spot_locker"]]
+transform = Transform3D(0.10508882, 0, 0.99446285, 0, 1, 0, -0.99446285, 0, 0.10508882, 25, 3.2110023, -30)
+gizmo_extents = 1.0
+
+[node name="Locker3" type="Marker3D" parent="Markers" unique_id=200627673 groups=["spot_locker"]]
+transform = Transform3D(0.908431, 0, -0.4180348, 0, 1, 0, 0.4180348, 0, 0.908431, -3.5, 4.351002, -18)
+gizmo_extents = 1.0
+
+[node name="Locker4" type="Marker3D" parent="Markers" unique_id=1391460375 groups=["spot_locker"]]
+transform = Transform3D(0.04601994, 0, 0.9989405, 0, 1, 0, -0.9989405, 0, 0.04601994, 9.5, 4.351001, -10)
+gizmo_extents = 1.0
+
+[node name="Locker5" type="Marker3D" parent="Markers" unique_id=686094791 groups=["spot_locker"]]
+transform = Transform3D(0.9574957, 0, -0.2884476, 0, 1, 0, 0.2884476, 0, 0.9574957, -4.5, 4.350998, 14.5)
+gizmo_extents = 1.0
+
+[node name="Pallet3" type="Marker3D" parent="Markers" unique_id=2013690364 groups=["spot_pallet"]]
+transform = Transform3D(0.9999816, 0, -0.006064743, 0, 1, 0, 0.006064743, 0, 0.9999816, -8.5, 10.639997, 24)
+gizmo_extents = 1.0
+
+[node name="Pallet4" type="Marker3D" parent="Markers" unique_id=195331324 groups=["spot_pallet"]]
+transform = Transform3D(-0.9987168, 0, 0.05064362, 0, 1, 0, -0.05064362, 0, -0.9987168, 8.5, 4.3521614, 5)
+gizmo_extents = 1.0
+
+[node name="Pallet5" type="Marker3D" parent="Markers" unique_id=683232401 groups=["spot_pallet"]]
+transform = Transform3D(0.014814764, 0, 0.99989027, 0, 1, 0, -0.99989027, 0, 0.014814764, 26, 3.3630025, -24.394358)
+gizmo_extents = 1.0
+
+[node name="Pallet6" type="Marker3D" parent="Markers" unique_id=623814928 groups=["spot_pallet"]]
+transform = Transform3D(-0.02209059, 0, -0.999756, 0, 1, 0, 0.999756, 0, -0.02209059, -27.5, 3.2300034, -28)
+gizmo_extents = 1.0
+
+[node name="Chest1" type="Marker3D" parent="Markers" unique_id=1568485204 groups=["spot_chest"]]
+transform = Transform3D(0.99763584, 0, 0.06872169, 0, 1, 0, -0.06872169, 0, 0.99763584, -28, 3.201502, -21.5)
+gizmo_extents = 1.0
+
+[node name="Chest2" type="Marker3D" parent="Markers" unique_id=254185419 groups=["spot_chest"]]
+transform = Transform3D(-0.3243936, 0, -0.9459222, 0, 1, 0, 0.9459222, 0, -0.3243936, -47, 3.2015026, -18.5)
+gizmo_extents = 1.0
+
+[node name="Chest3" type="Marker3D" parent="Markers" unique_id=1613237204 groups=["spot_chest"]]
+transform = Transform3D(0.9494471, 0, -0.31392708, 0, 1, 0, 0.31392708, 0, 0.9494471, -57, 3.1634996, -3.5)
+gizmo_extents = 1.0
+
+[node name="Chest4" type="Marker3D" parent="Markers" unique_id=864196364 groups=["spot_chest"]]
+transform = Transform3D(0.096351124, 0, 0.9953474, 0, 1, 0, -0.9953474, 0, 0.096351124, -7, 3.2110028, -23.5)
+gizmo_extents = 1.0
+
+[node name="Chest5" type="Marker3D" parent="Markers" unique_id=1856038253 groups=["spot_chest"]]
+transform = Transform3D(0.99929446, 0, 0.037557222, 0, 1, 0, -0.037557222, 0, 0.99929446, 31.5, 3.2015014, -14.5)
+gizmo_extents = 1.0
+
+[node name="Chest6" type="Marker3D" parent="Markers" unique_id=1552177950 groups=["spot_chest"]]
+transform = Transform3D(0.99987316, 0, -0.015924886, 0, 1, 0, 0.015924886, 0, 0.99987316, 0, 3.2109988, 3)
+gizmo_extents = 1.0
+
+[node name="Chest7" type="Marker3D" parent="Markers" unique_id=848580601 groups=["spot_chest"]]
+transform = Transform3D(-0.98886245, 0, 0.14883226, 0, 1, 0, -0.14883226, 0, -0.98886245, 1.5, 4.3509994, 6)
+gizmo_extents = 1.0
+
+[node name="Chest8" type="Marker3D" parent="Markers" unique_id=83705601 groups=["spot_chest"]]
+transform = Transform3D(-0.9930257, 0, -0.11789771, 0, 1, 0, 0.11789771, 0, -0.9930257, -12.5, 10.64, -14.5)
+gizmo_extents = 1.0
+
+[node name="Totem1" type="Marker3D" parent="Markers" unique_id=572968129 groups=["spot_totem"]]
+transform = Transform3D(-0.18811172, 0, 0.98214763, 0, 1, 0, -0.98214763, 0, -0.18811172, 8.5, 4.351001, -12.5)
+gizmo_extents = 1.0
+
+[node name="Totem2" type="Marker3D" parent="Markers" unique_id=1532846052 groups=["spot_totem"]]
+transform = Transform3D(0.5251824, 0, -0.85098964, 0, 1, 0, 0.85098964, 0, 0.5251824, -19, 3.2151058, -27)
+gizmo_extents = 1.0
+
+[node name="Totem3" type="Marker3D" parent="Markers" unique_id=1645355877 groups=["spot_totem"]]
+transform = Transform3D(0.73957455, 0, 0.67307466, 0, 1, 0, -0.67307466, 0, 0.73957455, -18, 3.2015014, -14.5)
+gizmo_extents = 1.0
+
+[node name="Totem4" type="Marker3D" parent="Markers" unique_id=1031993823 groups=["spot_totem"]]
+transform = Transform3D(-0.3100259, 0, 0.9507281, 0, 1, 0, -0.9507281, 0, -0.3100259, -53, 3.1635008, -10.5)
+gizmo_extents = 1.0
+
+[node name="Totem5" type="Marker3D" parent="Markers" unique_id=424238853 groups=["spot_totem"]]
+transform = Transform3D(0.5205939, 0, 0.85380447, 0, 1, 0, -0.85380447, 0, 0.5205939, -47, 10.620999, -1)
+gizmo_extents = 1.0
+
+[node name="Totem6" type="Marker3D" parent="Markers" unique_id=2111474362 groups=["spot_totem"]]
+transform = Transform3D(-0.10888882, 0, 0.99405396, 0, 1, 0, -0.99405396, 0, -0.10888882, -7.5, 3.211003, -25)
+gizmo_extents = 1.0
+
+[node name="Totem7" type="Marker3D" parent="Markers" unique_id=1837781464 groups=["spot_totem"]]
+transform = Transform3D(-0.8660919, 0, 0.4998848, 0, 1, 0, -0.4998848, 0, -0.8660919, 56, 3.3250043, -31)
+gizmo_extents = 1.0
+
+[node name="Totem8" type="Marker3D" parent="Markers" unique_id=1490909635 groups=["spot_totem"]]
+transform = Transform3D(-0.12472788, 0, -0.992191, 0, 1, 0, 0.992191, 0, -0.12472788, 7, 3.2110033, -25.5)
+gizmo_extents = 1.0
+
+[node name="Hatch1" type="Marker3D" parent="Markers" unique_id=167614620 groups=["spot_hatch"]]
+transform = Transform3D(0.9997206, 0, -0.023637818, 0, 1, 0, 0.023637818, 0, 0.9997206, 0, 4.351, 14)
+gizmo_extents = 1.0
+
+[node name="Hatch2" type="Marker3D" parent="Markers" unique_id=847131903 groups=["spot_hatch"]]
+transform = Transform3D(0.98911977, 0, 0.1471124, 0, 1, 0, -0.1471124, 0, 0.98911977, -54, 3.1635, -3.5)
+gizmo_extents = 1.0
+
+[node name="Hatch3" type="Marker3D" parent="Markers" unique_id=854100744 groups=["spot_hatch"]]
+transform = Transform3D(0.9999605, 0, -0.008889935, 0, 1, 0, 0.008889935, 0, 0.9999605, 0, 10.639995, 29.5)
+gizmo_extents = 1.0
+
 [node name="NavEdits" type="Node3D" parent="." unique_id=1263064933]
+
+[editable path="Model"]

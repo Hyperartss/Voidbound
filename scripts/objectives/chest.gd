@@ -21,6 +21,11 @@ func _ready() -> void:
 	add_box(Vector3(1.1, 0.14, 0.65), Vector3(0, 0.07, -0.32), WOOD.lightened(0.08), _lid)
 	add_box(Vector3(0.14, 0.12, 0.04), Vector3(0, 0.0, -0.66), BAND, _lid, 0.4)
 	add_solid(Vector3(1.1, 0.64, 0.65), Vector3(0, 0.32, 0))
+	use_style("chest")
+
+
+func approach_points() -> Array:
+	return [Vector3(0, 0, -0.8), Vector3(0, 0, 0.8), Vector3(0.95, 0, 0), Vector3(-0.95, 0, 0)]
 
 
 func survivor_action(s) -> Dictionary:
@@ -47,3 +52,5 @@ func apply_state(v: int) -> void:
 
 func _process(delta: float) -> void:
 	_lid.rotation.x = lerpf(_lid.rotation.x, 1.6 if opened else 0.0, clampf(delta * 6.0, 0, 1))
+	if look:
+		look.set_amount("lid", _lid.rotation.x / 1.6)

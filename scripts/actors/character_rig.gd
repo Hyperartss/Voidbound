@@ -79,6 +79,8 @@ func setup(scene: PackedScene, h: float, color: Color, animations := {}) -> void
 	if scene:
 		model = scene.instantiate()
 		model.rotation.y = PI          # models face +Z, actors face -Z
+		# lights / cameras that came inside the model file, missing textures ...
+		ModelFix.clean(model)
 		add_child(model)
 		var sks := model.find_children("*", "Skeleton3D", true, false)
 		if not sks.is_empty():

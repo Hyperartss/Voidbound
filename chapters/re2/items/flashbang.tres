@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://4s5bs7olsadh"]
+
+[ext_resource type="Texture2D" uid="uid://8ww5a735etcx" path="res://chapters/re2/art/chip_Flash.png" id="1_bpo20"]
+[ext_resource type="Script" uid="uid://clft5dxg0ayju" path="res://chapters/re2/items/flashbang.gd" id="2_keeyl"]
+[ext_resource type="Script" uid="uid://cak2e1il7tibn" path="res://scripts/data/item_data.gd" id="3_n71ax"]
+
+[resource]
+script = ExtResource("3_n71ax")
+id = "flashbang"
+display_name = "Flashbang"
+description = "A standard issue flashbang from some police department."
+category = 5
+art = ExtResource("1_bpo20")
+rarity = 2
+effect_script = ExtResource("2_keeyl")
+bloodpoint_cost = 0

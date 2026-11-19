@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://b7p5y1spm5njc"]
+
+[ext_resource type="PackedScene" uid="uid://c8cki1denfhhn" path="res://library/props/City/sign/sign.scn" id="1_cqg2w"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_oxjy5"]
+[ext_resource type="Texture2D" uid="uid://wkgebo3fonwk" path="res://library/props/City/sign/sign_thumb.png" id="3_oxjy5"]
+
+[resource]
+script = ExtResource("2_oxjy5")
+id = "city_props_pack_vol_2_sign"
+display_name = "sign"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "sign")
+scene = ExtResource("1_cqg2w")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › sign"
+thumbnail = ExtResource("3_oxjy5")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

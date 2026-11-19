@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://casb8t62j4ii2"]
+
+[ext_resource type="PackedScene" uid="uid://bw3nmmdvjbp1v" path="res://library/props/Items/untitled/parts/geo1_wood_0/geo1_wood_0.scn" id="1_tfuyg"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_va3p4"]
+[ext_resource type="Texture2D" uid="uid://cb1tixk75rqcf" path="res://library/props/Items/untitled/parts/geo1_wood_0/geo1_wood_0_thumb.png" id="3_va3p4"]
+
+[resource]
+script = ExtResource("2_va3p4")
+id = "untitled_geo1_wood_0"
+display_name = "geo1 Wood 0"
+category = "Items"
+tags = PackedStringArray("props", "city", "nyc", "buildings", "source", "untitled", "geo1", "wood")
+scene = ExtResource("1_tfuyg")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city-nyc-buildings/source/Untitled.glb › geo1_Wood_0"
+scale = 0.01
+thumbnail = ExtResource("3_va3p4")
+part_of = "res://library/props/Items/untitled/untitled.tres"

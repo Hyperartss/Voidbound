@@ -1,11 +1,13 @@
-[gd_resource type="Resource" script_class="ChapterData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ChapterData" format=3 uid="uid://co1gnohgpd3va"]
 
-[ext_resource type="Script" path="res://scripts/data/chapter_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://dynqwdp68gefe" path="res://scripts/data/chapter_data.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://t3iqkxtrpu1k" path="res://chapters/re2/art/RE2Deck.png" id="1_8irsv"]
 
 [resource]
 script = ExtResource("1")
 id = "re2"
-display_name = "RE2 Chapter"
+display_name = "Resident Evil 2 Deck"
 order = 10
-suit = "♣"
 deck_color = Color(0.15, 0.3, 0.55, 1)
+icon = ExtResource("1_8irsv")
+suit = "♣"

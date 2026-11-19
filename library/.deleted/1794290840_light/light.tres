@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cdh7wamj1jjom"]
+
+[ext_resource type="PackedScene" uid="uid://cl6uqk5k7l3ui" path="res://library/props/Items/city_props_pack_vol_2/parts/light/light.scn" id="1_l1htd"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_06ibi"]
+[ext_resource type="Texture2D" uid="uid://dlpgisxaydhcn" path="res://library/props/Items/city_props_pack_vol_2/parts/light/light_thumb.png" id="3_06ibi"]
+
+[resource]
+script = ExtResource("2_06ibi")
+id = "city_props_pack_vol_2_light"
+display_name = "light"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "light")
+scene = ExtResource("1_l1htd")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › light"
+thumbnail = ExtResource("3_06ibi")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

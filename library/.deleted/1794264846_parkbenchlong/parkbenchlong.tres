@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://tefg2iln0qst"]
+
+[ext_resource type="PackedScene" uid="uid://bwi1vjhxbaugc" path="res://library/props/Items/citypropscollection/parts/parkbenchlong/parkbenchlong.scn" id="1_n0ge8"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_ijxyc"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/parkbenchlong/parkbenchlong_thumb.png" id="3_ijxyc"]
+
+[resource]
+script = ExtResource("2_ijxyc")
+id = "citypropscollection_parkbenchlong"
+display_name = "ParkBenchLong"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "parkbenchlong")
+scene = ExtResource("1_n0ge8")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › ParkBenchLong"
+thumbnail = ExtResource("3_ijxyc")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

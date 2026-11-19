@@ -31,6 +31,8 @@ var _tabs := {}
 var _currency: Label
 var _role := CharacterData.Role.SURVIVOR
 var _store_tab := "characters"
+## The chapter (deck) the bar and the loadout show; null = every chapter.
+var _chapter: ChapterData = null
 var _detail: Label
 var _status: Label
 var _map_choice := ""
@@ -447,6 +449,7 @@ func _build_loadout() -> void:
 		b.button_pressed = _role == r[0]
 		top.add_child(b)
 	top.add_child(CardUI.label("   Click to equip. Up to 4 tonics.", 15, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(_chapter_bar(func(r): return Profile.owns(r), _loadout_cards()))
 	var lo := Profile.loadout(_role)
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -459,7 +462,10 @@ func _build_loadout() -> void:
 	body.add_child(_h("CHARACTER", 18))
 	var row := HFlowContainer.new()
 	body.add_child(row)
-	for ch in Catalog.characters(_role):
+	var chars := _only_chapter(Catalog.characters(_role))
+	if chars.is_empty():
+		row.add_child(CardUI.label("No %s in this chapter." % ("killers" if _role == CharacterData.Role.KILLER else "survivors"), 15, C_DIM))
+	for ch in chars:
 		var owned := Profile.owns(ch)
 		var c := CardUI.character_card(ch, Catalog.get_res("skin", lo.skin) if lo.character == ch.id else null, Vector2(150, 212), lo.character == ch.id)
 		c.disabled = not owned
@@ -486,17 +492,20 @@ func _build_loadout() -> void:
 		var none := CardUI.card_back(Vector2(96, 116), Color(0.2, 0.1, 0.1), "NONE")
 		none.pressed.connect(func(): Profile.equip_item(_role, ""); Net.push_loadouts())
 		ir.add_child(none)
-		for it in Catalog.items:
+		for it in _only_chapter(Catalog.items):
 			var t := CardUI.item_token(it, Vector2(110, 130), lo.item == it.id)
 			t.disabled = not Profile.owns(it)
 			t.tooltip_text = "%s\n%s\nCharges: %d" % [it.display_name, it.description, int(it.max_charges)]
 			t.pressed.connect(func(): Profile.equip_item(_role, it.id if lo.item != it.id else ""); Net.push_loadouts())
 			t.mouse_entered.connect(func(): _show_detail(it))
 			ir.add_child(t)
-	body.add_child(_h("TONICS  (%d / 4)" % lo.perks.filter(func(p): return p != "").size(), 18))
+	var on: Array = lo.perks.filter(func(p): return p != "")
+	var tonics := _only_chapter(Catalog.perks_for(_role))
+	var hidden_on: int = on.filter(func(id): return not tonics.any(func(t): return t.id == id)).size()
+	body.add_child(_h("TONICS  (%d / 4)%s" % [on.size(), "" if hidden_on == 0 else "   · %d from other chapters" % hidden_on], 18))
 	var pr := HFlowContainer.new()
 	body.add_child(pr)
-	for p in Catalog.perks_for(_role):
+	for p in tonics:
 		var c := CardUI.perk_card(p, Vector2(112, 152), lo.perks.has(p.id))
 		c.disabled = not Profile.owns(p)
 		c.tooltip_text = "%s\n%s" % [p.display_name, p.description]
@@ -535,42 +544,151 @@ func _build_store() -> void:
 		b.button_pressed = _store_tab == t[0]
 		top.add_child(b)
 	top.add_child(CardUI.label("   The bartender deals characters, pours tonics and racks up chips. Cash only.", 15, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	var all_list: Array = _store_list()
+	v.add_child(_chapter_bar(func(r): return Profile.owns(r), all_list))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(sc)
-	var flow := HFlowContainer.new()
-	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flow.add_theme_constant_override("h_separation", 14)
-	flow.add_theme_constant_override("v_separation", 14)
-	sc.add_child(flow)
-	var list: Array = []
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	sc.add_child(body)
+	var list := _only_chapter(all_list)
+	if list.is_empty():
+		body.add_child(CardUI.label("Nothing here yet.", 16, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	# every chapter: one shelf each, under its deck box; one chapter: just its shelf
+	var groups: Array = []
+	if _chapter == null:
+		for ch in Catalog.chapters:
+			var part := list.filter(func(r): return Catalog.chapter_of(r) == ch)
+			if not part.is_empty():
+				groups.append([ch, part])
+	else:
+		groups.append([null, list])
+	for g in groups:
+		if g[0] != null:
+			body.add_child(_chapter_header(g[0], g[1]))
+		var flow := HFlowContainer.new()
+		flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		flow.add_theme_constant_override("h_separation", 14)
+		flow.add_theme_constant_override("v_separation", 14)
+		body.add_child(flow)
+		for r in g[1]:
+			flow.add_child(_store_entry(r))
+
+
+func _store_list() -> Array:
 	match _store_tab:
 		"characters":
-			list = Catalog.killers + Catalog.survivors
+			return Catalog.killers + Catalog.survivors
 		"perks":
-			list = Catalog.perks
+			return Catalog.perks
 		"items":
-			list = Catalog.items
+			return Catalog.items
 		"skins":
-			list = Catalog.skins
-	if list.is_empty():
-		flow.add_child(CardUI.label("Nothing here yet.", 16, C_DIM))
-	for r in list:
-		var box := VBoxContainer.new()
-		var card: Button
-		if r is CharacterData:
-			card = CardUI.character_card(r, null, Vector2(150, 212))
-		elif r is PerkData:
-			card = CardUI.perk_card(r, Vector2(120, 164))
-		elif r is ItemData:
-			card = CardUI.item_token(r, Vector2(120, 140))
-		else:
-			card = CardUI.skin_card(r, Vector2(120, 164))
-		card.tooltip_text = "%s\n%s" % [r.display_name, r.description]
-		box.add_child(card)
-		if Profile.owns(r):
-			box.add_child(CardUI.label("OWNED", 14, Color(0.5, 0.9, 0.5)))
-		else:
-			box.add_child(CardUI.price_label(r.bloodpoint_cost, r.shard_cost))
-			box.add_child(_btn("BUY", func(): Profile.buy(r), Vector2(0, 32), not Profile.can_afford(r)))
-		flow.add_child(box)
+			return Catalog.skins
+	return []
+
+
+func _store_entry(r: Resource) -> Control:
+	var box := VBoxContainer.new()
+	var card: Button
+	if r is CharacterData:
+		card = CardUI.character_card(r, null, Vector2(150, 212))
+	elif r is PerkData:
+		card = CardUI.perk_card(r, Vector2(120, 164))
+	elif r is ItemData:
+		card = CardUI.item_token(r, Vector2(120, 140))
+	else:
+		card = CardUI.skin_card(r, Vector2(120, 164))
+	card.tooltip_text = "%s\n%s" % [r.display_name, r.description]
+	box.add_child(card)
+	if Profile.owns(r):
+		box.add_child(CardUI.label("OWNED", 14, Color(0.5, 0.9, 0.5)))
+	else:
+		box.add_child(CardUI.price_label(r.bloodpoint_cost, r.shard_cost))
+		box.add_child(_btn("BUY", func(): Profile.buy(r), Vector2(0, 32), not Profile.can_afford(r)))
+	return box
+
+
+# ---------------------------------------------------------------- chapters (decks)
+## Only the cards of the picked chapter (all of them when none is picked).
+func _only_chapter(list: Array) -> Array:
+	if _chapter == null:
+		return list
+	return list.filter(func(r): return Catalog.chapter_of(r) == _chapter)
+
+
+## Every card the loadout can show for the current side.
+func _loadout_cards() -> Array:
+	var out: Array = Catalog.characters(_role) + Catalog.perks_for(_role)
+	if _role == CharacterData.Role.SURVIVOR:
+		out += Catalog.items
+	return out
+
+
+## A row of deck boxes: ALL, then one per chapter with how many of its cards
+## (of `cards`) you own. Click one to see only that chapter.
+func _chapter_bar(owned: Callable, cards: Array) -> Control:
+	var sc := ScrollContainer.new()
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.custom_minimum_size.y = 86
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	sc.add_child(row)
+	if _chapter != null and not Catalog.chapters.has(_chapter):
+		_chapter = null
+	row.add_child(_deck_button(null, cards, owned))
+	for ch in Catalog.chapters:
+		var mine := cards.filter(func(r): return Catalog.chapter_of(r) == ch)
+		row.add_child(_deck_button(ch, mine, owned))
+	return sc
+
+
+func _deck_button(ch: ChapterData, cards: Array, owned: Callable) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_pressed = _chapter == ch
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(150, 76)
+	b.tooltip_text = (ch.display_name + ("\n" + ch.subtitle if ch.subtitle != "" else "") + ("\n" + ch.description if ch.description != "" else "")) if ch else "Every chapter"
+	b.pressed.connect(func():
+		_chapter = ch
+		_refresh())
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 6
+	h.offset_right = -6
+	h.add_theme_constant_override("separation", 6)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	if ch:
+		var icon := CardUI.deck_icon(ch, Vector2(48, 60))
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(icon)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var name_l := CardUI.label(ch.display_name if ch else "ALL CHAPTERS", 14, C_GOLD if _chapter == ch else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(name_l)
+	var have := cards.filter(owned).size()
+	var count_l := CardUI.label("%d / %d owned" % [have, cards.size()], 12, C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	count_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(count_l)
+	return b
+
+
+## The deck box and name above a chapter's shelf in the bar.
+func _chapter_header(ch: ChapterData, cards: Array) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.add_child(CardUI.deck_icon(ch, Vector2(32, 40)))
+	h.add_child(_h(ch.display_name.to_upper(), 18))
+	var have := cards.filter(func(r): return Profile.owns(r)).size()
+	h.add_child(CardUI.label("%d / %d owned" % [have, cards.size()], 14, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	return h

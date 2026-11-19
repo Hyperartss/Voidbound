@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cm0ei8m08snsr"]
+
+[ext_resource type="PackedScene" uid="uid://drneyut5t20qf" path="res://library/props/Items/untitled/parts/ac001_pipe_0/ac001_pipe_0.scn" id="1_3rk2r"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_20a2i"]
+[ext_resource type="Texture2D" uid="uid://mhv80qqpw56m" path="res://library/props/Items/untitled/parts/ac001_pipe_0/ac001_pipe_0_thumb.png" id="3_20a2i"]
+
+[resource]
+script = ExtResource("2_20a2i")
+id = "untitled_ac001_pipe_0"
+display_name = "AC001 pipe 0"
+category = "Items"
+tags = PackedStringArray("props", "city", "nyc", "buildings", "source", "untitled", "ac001", "pipe")
+scene = ExtResource("1_3rk2r")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city-nyc-buildings/source/Untitled.glb › AC001_pipe_0"
+scale = 0.01
+thumbnail = ExtResource("3_20a2i")
+part_of = "res://library/props/Items/untitled/untitled.tres"

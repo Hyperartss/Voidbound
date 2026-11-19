@@ -22,8 +22,13 @@ var _bad := {}                  # goals we kept getting stuck on -> clock time t
 var _los_t := randf() * 0.2     # line of sight to the killer is re-checked a few times a second, not every tick
 var _los_raw := false
 var _side_scan_t := randf() * 0.5
-var _spot_for: Node = null       # the generator / side job the cached spot below belongs to
-var _spot := Vector3.ZERO
+var _spot_for = null             # the generator / side job the cached spot below belongs to
+var _spot := Vector3.ZERO        # where we walk to (on the navmesh)
+var _spot_raw := Vector3.ZERO    # the exact place to stand (walked straight at for the last bit)
+var _job = null                  # what _work_at() is busy with ...
+var _job_t := 0.0                # ... how long we've been trying to reach it ...
+var _job_limit := 0.0            # ... and how long we give it
+var _side_lock := 0.0            # keep a side job a little while instead of flip-flopping
 
 
 func m() -> VoidMatch:
@@ -32,12 +37,15 @@ func m() -> VoidMatch:
 
 func think(delta: float) -> void:
 	_decide(delta)
-	# a dropped pallet or a window in the way: vault it
-	if not me.want_interact and me.status == Survivor.Status.ALIVE and not me.is_hidden():
+	# a dropped pallet or a window on the path: line up with its gap, then vault
+	if not me.want_interact and me.status == Survivor.Status.ALIVE and not me.is_hidden() and not me.is_vaulting():
 		var ob = me.obstacle_ahead()
-		if ob and not ob.survivor_action(me).is_empty():
-			me.interact_hint = ob
-			me.want_interact = true
+		if ob:
+			if ob.survivor_action(me).is_empty():
+				me.line_up_with(ob)
+			else:
+				me.interact_hint = ob
+				me.want_interact = true
 
 
 func _decide(delta: float) -> void:
@@ -91,9 +99,7 @@ func _decide(delta: float) -> void:
 	if h and h.state == Hatch.OPEN:
 		state = "hatch"
 		me.want_sprint = true
-		if me.navigate_to(h.global_position, delta, 0.7):
-			me.interact_hint = h
-			me.want_interact = true
+		_work_at(h, delta)
 		return
 	if me.ability:
 		me.ability.ai_use(self, kd, threatened)
@@ -114,13 +120,10 @@ func _decide(delta: float) -> void:
 		return
 	_flee_to = Vector3.INF
 	# 2. powered gate
-	var gate = _nearest(m().gates.filter(func(g): return g.powered))
+	var gate = _nearest(m().gates.filter(func(g): return g.powered and m().clock >= float(_bad.get(g, -1.0))))
 	if gate:
 		state = "gate"
-		if me.navigate_to(gate.switch_point(), delta, 0.9):
-			me.interact_hint = gate
-			me.want_interact = true
-		else:
+		if not _work_at(gate, delta):
 			me.want_sprint = true
 		return
 	# 3. unhook
@@ -160,30 +163,31 @@ func _decide(delta: float) -> void:
 
 func _repair(delta: float, k: Killer, kd: float) -> void:
 	# a chest (if we carry no chip) or a lit totem close by: do it first
-	if _side_job == null or (_side_job is Chest and _side_job.opened) or (_side_job is Totem and _side_job.cleansed):
+	if _side_job != null and (not is_instance_valid(_side_job) or (_side_job is Chest and _side_job.opened) \
+			or (_side_job is Totem and _side_job.cleansed) or m().clock < float(_bad.get(_side_job, -1.0))):
 		_side_job = null
+	_side_lock -= delta
+	if _side_job == null:
 		_side_scan_t -= delta
 		if _side_scan_t <= 0.0:                 # looking through every map object each tick is a waste
 			_side_scan_t = 0.5
 			for o in m().objects:
+				if m().clock < float(_bad.get(o, -1.0)):
+					continue
 				var d := Game.hdist(o.global_position, me.global_position)
 				if (o is Chest and not o.opened and me.item_data == null and d < 9.0) or (o is Totem and not o.cleansed and d < 7.0):
 					_side_job = o
+					_side_lock = 3.0
 					break
-	if _side_job and kd > 14.0:
+	# started ones are kept unless the killer comes really close (no flip-flopping
+	# between the job and a generator as the killer wanders in and out of 14 m)
+	if _side_job and (kd > 14.0 or (_side_lock > 0.0 and kd > 9.0) or (_job == _side_job and kd > 9.0)):
 		state = "chest" if _side_job is Chest else "totem"
-		if _spot_for != _side_job:                # nav-mesh lookups are slow: once per target, not every tick
-			_spot_for = _side_job
-			var front: Vector3 = _side_job.global_transform * Vector3(0, 0, -0.85)
-			_spot = m().snap_to_nav(front, front)
-		if me.navigate_to(_spot, delta, 0.4):
-			me.stop()
-			me.interact_hint = _side_job
-			me.want_interact = true
+		_work_at(_side_job, delta)
 		return
 	state = "repair"
 	_think_t -= delta
-	if _gen_pick == null or _gen_pick.completed or _gen_pick.blocked > 0.0 or _think_t <= 0.0:
+	if _gen_pick == null or _gen_pick.completed or _gen_pick.blocked > 0.0 or m().clock < float(_bad.get(_gen_pick, -1.0)) or _think_t <= 0.0:
 		_think_t = 4.0
 		var best = null
 		var best_sc := INF
@@ -196,6 +200,8 @@ func _repair(delta: float, k: Killer, kd: float) -> void:
 				sc += 40.0
 			if g != _gen_pick:
 				sc += 14.0 * g.workers
+			else:
+				sc -= 6.0                       # stick with the one we're on
 			if sc < best_sc:
 				best_sc = sc
 				best = g
@@ -203,27 +209,107 @@ func _repair(delta: float, k: Killer, kd: float) -> void:
 	if _gen_pick == null:
 		me.stop()
 		return
-	var g: Generator = _gen_pick
-	if me.stuck_strikes >= 3:
-		# can't get there from here: try another one for a while
-		_bad[g] = m().clock + 20.0
+	if not _work_at(_gen_pick, delta):
+		me.want_sprint = Game.hdist(me.global_position, _spot) > 12.0
+
+
+# ---------------------------------------------------------------- using things
+## Is `o` in reach for holding E right now?
+func _in_reach(o) -> bool:
+	if o is MapObject:
+		return not o.survivor_action(me).is_empty()
+	if o is Generator:
+		return o.reach_dist(me.global_position) < 0.75 and absf(o.global_position.y - me.global_position.y) < 1.5
+	if o is ExitGate:
+		return Game.hdist(o.switch_point(), me.global_position) < 1.6
+	return false
+
+
+## Where to stand for `o`, in its own frame (best first).
+func _stand_points(o) -> Array:
+	if o is MapObject:
+		return o.approach_points()
+	if o is Generator:
+		var first := maxi(me.slot, 0) % 4        # spread the team around it
+		var sides := [Vector3(1.1, 0, 0), Vector3(-1.1, 0, 0), Vector3(0, 0, 0.95), Vector3(0, 0, -0.95)]
+		var out := []
+		for i in 4:
+			out.append(sides[(first + i) % 4])
+		return out
+	if o is ExitGate:
+		return [o.global_transform.affine_inverse() * o.switch_point()]
+	return [Vector3.ZERO]
+
+
+## Pick the place to stand: the first that is open floor (the navmesh reaches it),
+## else whichever the navmesh gets closest to. Nav lookups are slow: once per target.
+func _choose_spot(o) -> void:
+	_spot_for = o
+	var best_q := Vector3.INF
+	var best_raw := Vector3.ZERO
+	var best_sc := INF
+	var i := 0
+	for lp in _stand_points(o):
+		var raw: Vector3 = o.global_transform * lp
+		var q := m().snap_to_nav(raw, Vector3.INF)
+		if q == Vector3.INF:
+			i += 1
+			continue
+		var off := Game.hdist(q, raw)
+		var sc := off * 6.0 + i * 0.4 + Game.hdist(q, me.global_position) * 0.05
+		if off < 0.2 and i == 0:
+			sc -= 10.0
+		if sc < best_sc:
+			best_sc = sc
+			best_q = q
+			best_raw = raw
+		i += 1
+	if best_q == Vector3.INF:
+		best_raw = o.global_position
+		best_q = o.global_position
+	_spot = best_q
+	_spot_raw = Vector3(best_raw.x, best_q.y, best_raw.z)
+
+
+## Walk to `o` and hold E on it once in reach. True while using it. Gives up on
+## a target it can't reach in reasonable time (or keeps getting stuck on) and
+## leaves it alone for a while, so nobody runs into a wall forever.
+func _work_at(o, delta: float) -> bool:
+	if _job != o:
+		_job = o
+		_job_t = 0.0
+		_job_limit = 8.0 + Game.hdist(o.global_position, me.global_position) / 1.5
 		me.stuck_strikes = 0
-		_gen_pick = null
-		_think_t = 0.0
-		return
-	if _spot_for != g:                          # nav-mesh lookups are slow: once per generator, not every tick
-		_spot_for = g
-		var sides := [g.global_transform.basis.x * 1.3, -g.global_transform.basis.x * 1.3, g.global_transform.basis.z * 1.15, -g.global_transform.basis.z * 1.15]
-		var side: Vector3 = sides[maxi(me.slot, 0) % 4]
-		_spot = m().snap_to_nav(g.global_position + side, g.global_position + side)
-	var spot := _spot
-	if g.reach_dist(me.global_position) < 0.6 or me.navigate_to(spot, delta, 0.35):
+	if _spot_for != o:
+		_choose_spot(o)
+	if _in_reach(o):
+		_job_t = 0.0
 		me.stop()
-		me.interact_hint = g
+		me.look_dir = Game.flat(o.global_position - me.global_position)
+		me.interact_hint = o
 		me.want_interact = true
-		me.want_crouch = false
+		return true
+	_job_t += delta
+	# (when nothing at all can be reached from here, we're the problem, not it)
+	var unreachable := me.path_failed and me.path_goal == _spot and _job_t > 1.0 and me.fail_streak < 2
+	if _job_t > _job_limit or me.stuck_strikes >= 3 or unreachable:
+		me.path_failed = false
+		_bad[o] = m().clock + 25.0
+		_job = null
+		_spot_for = null
+		me.stuck_strikes = 0
+		me.stop()
+		return false
+	# far: follow the navmesh; close: straight at the exact spot (the navmesh is
+	# kept back from walls and objects, so its nearest point can be out of reach)
+	if Game.hdist(me.global_position, _spot) > 1.3 or absf(me.global_position.y - _spot.y) > 0.4:
+		me.navigate_to(_spot, delta, 0.3)
 	else:
-		me.want_sprint = Game.hdist(me.global_position, spot) > 12.0
+		var to := Game.flat(_spot_raw - me.global_position)
+		if to.length() < 0.12:
+			to = Game.flat(o.global_position - me.global_position)   # lean in
+		me.move_dir = to.normalized()
+	return false
 
 
 func _flee(delta: float, k: Killer) -> void:
@@ -240,15 +326,14 @@ func _flee(delta: float, k: Killer) -> void:
 	# out of sight with a locker close by: hide
 	if kd > 9.0 and not _los_raw:
 		var lk = _nearest(m().objects.filter(func(o): return o is Locker and not o.occupied and o.occupant == null))
-		if lk and Game.hdist(lk.global_position, me.global_position) < 6.0:
+		if lk and Game.hdist(lk.global_position, me.global_position) < 6.0 and m().clock >= float(_bad.get(lk, -1.0)):
 			state = "hide"
-			if me.navigate_to(lk.exit_point(), delta, 0.5):
-				me.interact_hint = lk
-				me.want_interact = true
+			_work_at(lk, delta)
 			return
 	_flee_t -= delta
-	if me.stuck_strikes >= 2:
+	if me.stuck_strikes >= 2 or (me.path_failed and me.path_goal == _flee_to):
 		me.stuck_strikes = 0
+		me.path_failed = false
 		_flee_t = 0.0
 	if _flee_to == Vector3.INF or _flee_t <= 0.0 or Game.hdist(me.global_position, _flee_to) < 2.0:
 		_flee_t = 3.0

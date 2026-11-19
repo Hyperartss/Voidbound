@@ -17,9 +17,13 @@ extends Resource
 @export var source_file := ""
 ## Size it's placed at (1 = as modelled).
 @export var scale := 1.0
-## How players and bots bump into it: "mesh" (its exact shape), "box" (a box
-## around it: cheaper, good for clutter) or "none" (walk through: grass, decals).
-@export_enum("mesh", "box", "none") var collision := "mesh"
+## How players and bots bump into it: "mesh" = its shape, fast: each part (or each
+## loose piece of it) wrapped in a hull, except where that would fill a space a
+## person could be in (an arch, a doorway, a shelter keep their exact shape;
+## MapTools._hull_safe), "exact" = every part
+## exactly, "box" = one box around it, "none" = walk through (grass, decals).
+## Single parts can override this (Workshop LIBRARY > Edit parts).
+@export_enum("mesh", "exact", "box", "none") var collision := "mesh"
 ## Turn each copy a random way when placing / scattering.
 @export var random_yaw := true
 ## Make each copy up to this much bigger or smaller (0.15 = ±15%).

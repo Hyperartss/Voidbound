@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cofi2n1uxdmal"]
+
+[ext_resource type="PackedScene" uid="uid://c8schf6webvsy" path="res://library/props/Items/city_props_pack_vol_2/parts/directory/directory.scn" id="1_bu7w5"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_4m52v"]
+[ext_resource type="Texture2D" uid="uid://dwxqyf4i6l603" path="res://library/props/Items/city_props_pack_vol_2/parts/directory/directory_thumb.png" id="3_4m52v"]
+
+[resource]
+script = ExtResource("2_4m52v")
+id = "city_props_pack_vol_2_directory"
+display_name = "directory"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "directory")
+scene = ExtResource("1_bu7w5")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › directory"
+thumbnail = ExtResource("3_4m52v")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

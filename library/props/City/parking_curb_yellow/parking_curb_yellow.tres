@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://ci4umku50w20y"]
+
+[ext_resource type="PackedScene" uid="uid://ckxnbaphap8bl" path="res://library/props/City/parking_curb_yellow/parking_curb_yellow.scn" id="1_6qumk"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_6vg42"]
+[ext_resource type="Texture2D" uid="uid://un81x87c5xxk" path="res://library/props/City/parking_curb_yellow/parking_curb_yellow_thumb.png" id="3_6vg42"]
+
+[resource]
+script = ExtResource("2_6vg42")
+id = "city_props_pack_vol_2_parking_curb_yellow"
+display_name = "parking curb yellow"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "parking", "curb", "yellow")
+scene = ExtResource("1_6qumk")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › parking_curb_yellow"
+thumbnail = ExtResource("3_6vg42")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

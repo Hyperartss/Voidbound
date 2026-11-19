@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://obgcuwv2ckmf"]
+
+[ext_resource type="PackedScene" uid="uid://dmyhw5tgu8m6c" path="res://library/props/Items/citypropscollection/parts/atm/atm.scn" id="1_xiyrg"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_ujcoi"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/atm/atm_thumb.png" id="3_ujcoi"]
+
+[resource]
+script = ExtResource("2_ujcoi")
+id = "citypropscollection_atm"
+display_name = "ATM"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "atm")
+scene = ExtResource("1_xiyrg")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › ATM"
+thumbnail = ExtResource("3_ujcoi")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

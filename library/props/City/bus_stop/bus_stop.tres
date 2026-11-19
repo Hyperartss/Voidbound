@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cjrhoj6k46d8u"]
+
+[ext_resource type="PackedScene" uid="uid://h15keprcbpvk" path="res://library/props/City/bus_stop/bus_stop.scn" id="1_mnits"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_amt24"]
+[ext_resource type="Texture2D" uid="uid://vt4rbtlvybb7" path="res://library/props/City/bus_stop/bus_stop_thumb.png" id="3_amt24"]
+
+[resource]
+script = ExtResource("2_amt24")
+id = "city_props_pack_vol_2_bus_stop"
+display_name = "bus stop"
+category = "City"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "bus", "stop")
+scene = ExtResource("1_mnits")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › bus_stop"
+thumbnail = ExtResource("3_amt24")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

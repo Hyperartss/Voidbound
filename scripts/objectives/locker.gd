@@ -25,6 +25,7 @@ func _ready() -> void:
 	for y in [1.7, 1.78, 1.86]:
 		add_box(Vector3(0.6, 0.03, 0.02), Vector3(0.48, y, -0.03), METAL.darkened(0.4), _door)
 	add_solid(Vector3(1.0, 2.1, 0.7), Vector3(0, 1.05, 0))
+	use_style("locker")
 
 
 ## Where a hidden survivor stands.
@@ -36,6 +37,10 @@ func inside_point() -> Vector3:
 func exit_point() -> Vector3:
 	var p: Vector3 = global_transform * Vector3(0, 0, -0.95)
 	return m().snap_to_nav(p, p) if m() else p
+
+
+func approach_points() -> Array:
+	return [Vector3(0, 0, -0.8)]
 
 
 func _front(p: Vector3) -> bool:
@@ -88,3 +93,5 @@ func apply_state(v: int) -> void:
 func _process(delta: float) -> void:
 	_door_t = maxf(0.0, _door_t - delta)
 	_door.rotation.y = lerp_angle(_door.rotation.y, 1.9 if _door_t > 0.0 else 0.0, clampf(delta * 12.0, 0, 1))
+	if look:
+		look.set_amount("door", _door.rotation.y / 1.9)

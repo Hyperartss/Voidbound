@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://cbsub2py1comf"]
+
+[ext_resource type="PackedScene" uid="uid://fkpynfmhvxnc" path="res://library/props/Items/citypropscollection/parts/manhole/manhole.scn" id="1_c5plh"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_mucci"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/manhole/manhole_thumb.png" id="3_mucci"]
+
+[resource]
+script = ExtResource("2_mucci")
+id = "citypropscollection_manhole"
+display_name = "Manhole"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "manhole")
+scene = ExtResource("1_c5plh")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › Manhole"
+thumbnail = ExtResource("3_mucci")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

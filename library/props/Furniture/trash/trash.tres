@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://42meq5qki16e"]
+
+[ext_resource type="PackedScene" uid="uid://dypj7vsvusg7q" path="res://library/props/Furniture/trash/trash.scn" id="1_p674e"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_wspl3"]
+[ext_resource type="Texture2D" uid="uid://bmxpu4fwphoj2" path="res://library/props/Furniture/trash/trash_thumb.png" id="3_wspl3"]
+
+[resource]
+script = ExtResource("2_wspl3")
+id = "city_props_pack_vol_2_trash"
+display_name = "trash"
+category = "Furniture"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "trash")
+scene = ExtResource("1_p674e")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › trash"
+thumbnail = ExtResource("3_wspl3")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://boh38ntk2c66v"]
+
+[ext_resource type="PackedScene" uid="uid://bwtpt43tdnthb" path="res://library/props/Items/city_props_pack_vol_2/parts/rail_single_step/rail_single_step.scn" id="1_jw5dv"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_xir1r"]
+[ext_resource type="Texture2D" uid="uid://cxw8iqin6yejk" path="res://library/props/Items/city_props_pack_vol_2/parts/rail_single_step/rail_single_step_thumb.png" id="3_xir1r"]
+
+[resource]
+script = ExtResource("2_xir1r")
+id = "city_props_pack_vol_2_rail_single_step"
+display_name = "rail single step"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "rail", "single", "step")
+scene = ExtResource("1_jw5dv")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › rail_single_step"
+thumbnail = ExtResource("3_xir1r")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

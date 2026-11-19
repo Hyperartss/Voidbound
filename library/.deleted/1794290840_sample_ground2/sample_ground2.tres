@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bjks52seungcx"]
+
+[ext_resource type="PackedScene" uid="uid://bctvglbtnpsd0" path="res://library/props/Items/city_props_pack_vol_2/parts/sample_ground2/sample_ground2.scn" id="1_w4ctl"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_w6gq2"]
+[ext_resource type="Texture2D" uid="uid://nxigmjj0k5jl" path="res://library/props/Items/city_props_pack_vol_2/parts/sample_ground2/sample_ground2_thumb.png" id="3_w6gq2"]
+
+[resource]
+script = ExtResource("2_w6gq2")
+id = "city_props_pack_vol_2_sample_ground2"
+display_name = "SAMPLE GROUND2"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "sample", "ground2")
+scene = ExtResource("1_w4ctl")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › SAMPLE_GROUND2"
+thumbnail = ExtResource("3_w6gq2")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

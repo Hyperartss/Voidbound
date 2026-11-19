@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bngp2gknfsdkq"]
+
+[ext_resource type="PackedScene" uid="uid://bacuydpw8pnki" path="res://library/props/Items/untitled/parts/ac004_ac_0/ac004_ac_0.scn" id="1_loi7j"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_sdlq3"]
+[ext_resource type="Texture2D" uid="uid://c0ul8ssr6v5nq" path="res://library/props/Items/untitled/parts/ac004_ac_0/ac004_ac_0_thumb.png" id="3_sdlq3"]
+
+[resource]
+script = ExtResource("2_sdlq3")
+id = "untitled_ac004_ac_0"
+display_name = "AC004 ac 0"
+category = "Items"
+tags = PackedStringArray("props", "city", "nyc", "buildings", "source", "untitled", "ac004")
+scene = ExtResource("1_loi7j")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city-nyc-buildings/source/Untitled.glb › AC004_ac_0"
+scale = 0.01
+thumbnail = ExtResource("3_sdlq3")
+part_of = "res://library/props/Items/untitled/untitled.tres"

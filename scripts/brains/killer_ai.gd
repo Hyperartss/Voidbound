@@ -16,6 +16,11 @@ var _visited := {}
 var _search_locker = null
 var _pick_t := 0.0
 var _pick_cache = null            # last _pick_target() result (raycasts are re-done ~8x a second, not every tick)
+var _job = null                   # what we're walking up to (a locker, a generator) ...
+var _job_t := 0.0                 # ... for how long
+var _bad := {}                    # targets we couldn't reach -> clock time to try again
+var _direct_t := 0.0
+var _direct_ok := true            # close in a chase: can we run straight at them? (re-checked a few times a second)
 
 
 func m() -> VoidMatch:
@@ -24,12 +29,15 @@ func m() -> VoidMatch:
 
 func think(delta: float) -> void:
 	_decide(delta)
-	# a dropped pallet in the way: smash it; a window: climb through
-	if not me.want_interact:
+	# a dropped pallet on the path: smash it; a window: climb through
+	if not me.want_interact and not me.is_vaulting() and not me.frozen and me.stun_time <= 0.0:
 		var ob = me.obstacle_ahead()
-		if ob and not ob.killer_action(me).is_empty():
-			me.interact_hint = ob
-			me.want_interact = true
+		if ob:
+			if ob.killer_action(me).is_empty():
+				me.line_up_with(ob)
+			else:
+				me.interact_hint = ob
+				me.want_interact = true
 
 
 func _decide(delta: float) -> void:
@@ -73,10 +81,9 @@ func _decide(delta: float) -> void:
 		state = "search"
 		if not _search_locker.occupied and _search_locker.occupant == null:
 			_search_locker = null
-		elif me.navigate_to(_search_locker.exit_point(), delta, 0.5):
-			me.look_dir = Game.flat(_search_locker.global_position - me.global_position)
-			me.interact_hint = _search_locker
-			me.want_interact = true
+		elif not _go_use(_search_locker, _search_locker.exit_point(), _search_locker.global_transform * Vector3(0, 0, -0.75), delta):
+			if _job == null:
+				_search_locker = null       # couldn't get to it
 			return
 		else:
 			return
@@ -103,7 +110,11 @@ func _chase(delta: float) -> void:
 	var d := Game.hdist(goal, me.global_position)
 	if me.power:
 		me.power.ai_use(self, target, d, seen_now)
-	if seen_now and d < me.kdata.attack_range + 1.2:
+	_direct_t -= delta
+	if _direct_t <= 0.0:
+		_direct_t = 0.25
+		_direct_ok = _straight_shot(target.global_position)
+	if seen_now and d < me.kdata.attack_range + 1.2 and _direct_ok:
 		# close: steer straight at them and swing
 		var to := Game.flat(target.global_position - me.global_position)
 		me.move_dir = to.normalized()
@@ -116,6 +127,50 @@ func _chase(delta: float) -> void:
 	else:
 		if me.navigate_to(goal, delta, 0.8) and not seen_now:
 			target = null
+
+
+## Nothing in the way at knee height either (a railing, a low wall, a
+## dropped pallet is fine: we break that).
+func _straight_shot(to: Vector3) -> bool:
+	var from := me.global_position + Vector3.UP * 0.5
+	var q := PhysicsRayQueryParameters3D.create(from, Vector3(to.x, from.y, to.z), Game.L_WORLD)
+	var hit := me.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return true
+	var c = hit.collider
+	while c and not (c is MapObject):
+		c = c.get_parent()
+	return c is Pallet
+
+
+## Walk to `stand` (on the navmesh; the last metre straight at `exact`) and hold
+## E on `o`. Gives up on it for a while if it takes too long. True while using it.
+func _go_use(o, stand: Vector3, exact: Vector3, delta: float) -> bool:
+	if _job != o:
+		_job = o
+		_job_t = 0.0
+		me.stuck_strikes = 0
+	me.interact_hint = o
+	var act := me.find_action()
+	if not act.is_empty() and act.target == o:
+		_job_t = 0.0
+		me.stop()
+		me.look_dir = Game.flat(o.global_position - me.global_position)
+		me.interact_hint = o
+		me.want_interact = true
+		return true
+	_job_t += delta
+	if _job_t > 10.0 + Game.hdist(o.global_position, me.global_position) / 2.0 or me.stuck_strikes >= 3:
+		_bad[o] = m().clock + 20.0
+		_job = null
+		me.stuck_strikes = 0
+		me.stop()
+		return false
+	if Game.hdist(me.global_position, stand) > 1.3:
+		me.navigate_to(stand, delta, 0.3)
+	else:
+		me.move_dir = Game.flat(exact - me.global_position).normalized()
+	return false
 
 
 func _pick_cached(delta: float) -> Survivor:
@@ -155,12 +210,12 @@ func _patrol_tick(delta: float) -> void:
 	state = "patrol"
 	_patrol_t -= delta
 	# kick a generator we are standing next to
-	if _kick_gen and not _kick_gen.completed and _kick_gen.progress > 5.0 and _kick_gen.blocked <= 0.0:
+	if _kick_gen and not _kick_gen.completed and _kick_gen.progress > 5.0 and _kick_gen.blocked <= 0.0 and m().clock >= float(_bad.get(_kick_gen, -1.0)):
 		state = "kick"
-		if me.navigate_to(_kick_gen.global_position, delta, 1.6):
-			me.interact_hint = _kick_gen
-			me.want_interact = true
-			return
+		var to_me: Vector3 = Game.flat(me.global_position - _kick_gen.global_position).normalized()
+		var stand: Vector3 = _kick_gen.global_position + to_me * 1.3
+		if not _go_use(_kick_gen, m().snap_to_nav(stand, stand), stand, delta) and _job == null:
+			_kick_gen = null
 		return
 	_kick_gen = null
 	if me.stuck_strikes >= 3:

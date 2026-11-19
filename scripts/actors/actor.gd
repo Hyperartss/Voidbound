@@ -71,7 +71,9 @@ var _xf_prev := Transform3D()
 var _xf_cur := Transform3D()
 var body_height := 1.8
 var body_radius := 0.35
-var _step_vis := 0.0           # visual-only vertical offset that eases out after a step-up
+var _step_vis := 0.0           # visual-only vertical offset that eases out after a step (up or down)
+var _step_vis_v := 0.0         # its speed (a critically damped spring: no overshoot, no dip)
+var _step_tick := 0.0          # step height taken this physics tick
 var _obst_cache = null         # bots: last obstacle_ahead() result (rescanned every few ticks)
 var aura: MeshInstance3D
 var _aura_color := Color(0, 0, 0, 0)
@@ -84,9 +86,17 @@ var path_goal := Vector3.INF
 var _repath_t := 0.0
 var _path_age := 0.0
 var _stuck_t := 0.0
+var _stuck_from := Vector3.ZERO
 var _unstick_t := 0.0
 var _unstick_dir := Vector3.ZERO
 var stuck_strikes := 0         # bots: times stuck lately (brains give up on that goal at 3)
+var path_failed := false       # bots: the last path search found no way to the goal
+var _clear_shape: CylinderShape3D = null   # bots: checks a path's bends leave room for the body
+var _clear_q: PhysicsShapeQueryParameters3D = null
+var fail_streak := 0           # bots: path searches in a row that found no way (to anywhere)
+var _trail := PackedVector3Array()   # bots: where we've walked lately (to back out the way we came)
+var _rejoin_t := 0.0           # bots: backing out along it (no path from here goes anywhere)
+var _rejoin_left := 0          # ... this many trail points
 ## Path searches are the expensive part of bot AI. Cap how many run in one
 ## physics tick (all bots together) so they spread out instead of piling up
 ## into one long frame.
@@ -182,6 +192,11 @@ func _physics_process(delta: float) -> void:
 	update_visuals(delta)
 	_xf_prev = _xf_cur
 	_xf_cur = global_transform
+	if _step_tick != 0.0:
+		# the step is eased by _step_vis; don't ALSO draw it sliding between the
+		# two ticks (that drew the body a step too low for a frame: the "bump")
+		_xf_prev.origin.y += _step_tick
+		_step_tick = 0.0
 	want_attack = false
 	want_ability = false
 	want_struggle = false
@@ -189,10 +204,16 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if _step_vis != 0.0:
-		_step_vis = lerpf(_step_vis, 0.0, clampf(delta * 18.0, 0.0, 1.0))
-		if absf(_step_vis) < 0.002:
+	if _step_vis != 0.0 or _step_vis_v != 0.0:
+		# critically damped spring back to 0 (tested: ~30x smoother than easing
+		# each step separately, never moves down while climbing)
+		var w := 28.0
+		var d := minf(delta, 0.05)
+		_step_vis_v += (-w * w * _step_vis - 2.0 * w * _step_vis_v) * d
+		_step_vis += _step_vis_v * d
+		if absf(_step_vis) < 0.001 and absf(_step_vis_v) < 0.01:
 			_step_vis = 0.0
+			_step_vis_v = 0.0
 	if vis:
 		vis.global_transform = smooth_xf()
 
@@ -207,7 +228,7 @@ func smooth_xf() -> Transform3D:
 	if _xf_prev.origin.distance_to(_xf_cur.origin) > 2.5:
 		return _xf_cur                        # a jump, not a walk: don't slide
 	var xf := _xf_prev.interpolate_with(_xf_cur, Engine.get_physics_interpolation_fraction())
-	xf.origin.y += _step_vis                  # a step-up is a 1-tick pop; ease the picture (and camera) up it
+	xf.origin.y += _step_vis                  # steps are 1-tick pops; ease the picture (and camera) over them
 	return xf
 
 
@@ -243,8 +264,11 @@ func teleport(pos: Vector3) -> void:
 	global_position = pos
 	_prev_pos = pos
 	_step_vis = 0.0
+	_step_vis_v = 0.0
+	_step_tick = 0.0
 	teleport_seq += 1
 	_net_have = false
+	_trail.clear()         # the way we came is gone
 
 
 # ---------------------------------------------------------------- vaulting
@@ -275,9 +299,15 @@ func _update_vault(delta: float) -> void:
 		collision_layer = _vault_col.x
 		collision_mask = _vault_col.y
 		teleport(vault_to)
+		# the path still leads back through what we just climbed over
+		path = PackedVector3Array()
+		_repath_t = 0.0
+		_obst_cache = null
 
 
-## Bots: a pallet / window right in the way of where we're walking, or null.
+## Bots: the pallet / window our path is about to cross, or null. Only what the
+## walk actually goes through counts: one beside the path (running along a wall
+## with a window in it) used to set off a vault, then another one back.
 func obstacle_ahead():
 	var mt := m()
 	if mt == null or move_dir.length() < 0.1:
@@ -286,21 +316,58 @@ func obstacle_ahead():
 	# Scanning every map object each tick for every bot is wasteful: do the full
 	# scan every 4th tick (staggered per bot) and just re-check the last hit between.
 	if (Engine.get_physics_frames() + maxi(slot, 0)) % 4 != 0:
-		if _obst_cache != null and is_instance_valid(_obst_cache) and _obst_cache.blocks_path():
+		if _obst_cache != null and is_instance_valid(_obst_cache) and _obst_cache.blocks_path() and _crosses(_obst_cache, ahead_point(2.4)):
 			return _obst_cache
 		return null
 	_obst_cache = null
+	var b := ahead_point(2.4)
 	for o in mt.objects:
 		if not o.blocks_path():
 			continue
-		var to := Game.flat(o.global_position - global_position)
-		var d := to.length()
-		if d > 1.9 or absf(o.global_position.y - global_position.y) > 1.5:
+		if Game.hdist(o.global_position, global_position) > 3.5 or absf(o.global_position.y - global_position.y) > 1.5:
 			continue
-		if d < 0.4 or Game.flat(move_dir).normalized().dot(to / d) > 0.25:
+		if _crosses(o, b):
 			_obst_cache = o
 			return o
 	return null
+
+
+## Does walking from here to `b` go through the gap of pallet / window `o`?
+func _crosses(o, b: Vector3) -> bool:
+	var la: Vector3 = o.local(global_position)
+	var lb: Vector3 = o.local(b)
+	if la.z * lb.z > 0.0 and absf(la.z) > 0.05:
+		return false                       # both ends on the same side
+	var t := la.z / (la.z - lb.z) if absf(la.z - lb.z) > 0.0001 else 0.0
+	return absf(lerpf(la.x, lb.x, t)) <= o.pass_half_width() + 0.35
+
+
+## A point `dist` metres further along the walk (the path if there is one).
+func ahead_point(dist: float) -> Vector3:
+	var here := global_position
+	if path.size() >= 2 and path_i < path.size():
+		var left := dist
+		var prev := here
+		for i in range(path_i, path.size()):
+			var p := Vector3(path[i].x, here.y, path[i].z)
+			var seg := prev.distance_to(p)
+			if seg >= left:
+				return prev + (p - prev) * (left / maxf(seg, 0.0001))
+			left -= seg
+			prev = p
+		return prev
+	return here + Game.flat(move_dir).normalized() * dist
+
+
+## Bots: walk to where pallet / window `o` can be vaulted (or broken) from, on
+## our side of it and in front of its gap.
+func line_up_with(o) -> void:
+	var l: Vector3 = o.local(global_position)
+	var side := 1.0 if l.z >= 0.0 else -1.0
+	var w: float = maxf(0.1, o.pass_half_width() - 0.35)
+	var spot: Vector3 = o.global_transform * Vector3(clampf(l.x, -w, w), 0.0, side * 0.6)
+	var to := Game.flat(spot - global_position)
+	move_dir = to.normalized() if to.length() > 0.05 else Game.flat(o.global_position - global_position).normalized()
 
 
 # ---------------------------------------------------------------- movement
@@ -316,9 +383,16 @@ func _move(delta: float) -> void:
 		velocity.y = -1.0
 	else:
 		velocity.y = maxf(velocity.y - GRAVITY * delta, -40.0)
-	if was_floor and spd > 0.1 and dir.length_squared() > 0.01:
-		_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
-	move_and_slide()
+	var y0 := global_position.y
+	var motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	if not (was_floor and motion.length_squared() > 1e-6 and _snap_up(motion)):
+		move_and_slide()
+	# A step (up or down) moves the body by the step's height in one tick; walking
+	# a slope moves it far less. Ease the picture and camera across steps.
+	var dy := global_position.y - y0
+	if was_floor and absf(dy) > 0.08 and absf(dy) <= STEP_HEIGHT + 0.1 and dir.length_squared() > 0.01:
+		_step_vis = clampf(_step_vis - dy, -0.6, 0.6)
+		_step_tick += dy
 	if global_position.y < -60.0 and m():
 		teleport(m().spawn_fallback(self))
 	var face := Vector3(look_dir.x, 0.0, look_dir.z)
@@ -328,58 +402,80 @@ func _move(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), clampf(delta * 12.0, 0.0, 1.0))
 	if peer == 0 and dir.length_squared() > 0.01 and spd > 0.5:
 		_check_stuck(delta, dir, spd)
+		if _trail.is_empty() or Game.hdist(_trail[_trail.size() - 1], global_position) > 0.6:
+			_trail.append(global_position)
+			if _trail.size() > 40:
+				_trail.remove_at(0)
 
 
-## Climb stairs and curbs (up to STEP_HEIGHT) that the capsule can't slide over.
-const STEP_HEIGHT := 0.5
+## Stairs and curbs up to this tall are stepped onto (tested headless in Godot
+## 4.7.2: 0.18 m and 0.3 m stairs up and down, curbs, slopes, walls and a 0.55 m
+## ledge still block).
+const STEP_HEIGHT := 0.45
+## Tallest physics body (= the navmesh's agent height, MapTools.new_navmesh).
+const COLLIDER_MAX_HEIGHT := 1.8
 
 
-## Before moving: if this tick's walk runs into a step, lift the body by the
-## step's height (straight up only, no forward shove) so move_and_slide carries
-## on over it at full speed. Runs every tick you walk into something, so stairs
-## are climbed smoothly instead of stop - pop - stop.
-func _step_up(motion: Vector3) -> void:
+## Walking into a step: put the body on top of it this tick (moved forward by this
+## tick's walk, lifted by exactly the step's height) instead of sliding.
+func _snap_up(motion: Vector3) -> bool:
 	var t := global_transform
-	var col := KinematicCollision3D.new()
-	if not test_move(t, motion, col):
-		return                                       # nothing in the way
-	if col.get_normal().y > 0.7:
-		return                                       # a walkable slope: move_and_slide handles it
-	var rise := Vector3.UP * STEP_HEIGHT
+	if not test_move(t, motion):
+		return false                                 # nothing in the way: a normal move
+	# Rise as far as the ceiling allows (up to a step). A fixed full-step test
+	# failed under every doorway lower than body + step height, so a lip in a
+	# doorway (RPD has them) stopped everyone, and tall killers most of all.
+	var rise := STEP_HEIGHT
 	var head := KinematicCollision3D.new()
-	if test_move(t, rise, head):
-		rise = head.get_travel()                     # low ceiling: only as high as fits
-		if rise.y < 0.05:
-			return
-	var dirn := motion.normalized()
-	if test_move(t.translated(rise), dirn * maxf(motion.length(), 0.08)):
-		return                                       # a wall, not a step
-	# Find the top of the step with a ray just past where we touched it. Lift by
-	# that full height: lifting only part way leaves the capsule hanging on the
-	# edge and floor snapping pulls it straight back down.
-	var edge := col.get_position()
-	var probe := Vector3(edge.x, t.origin.y + rise.y + 0.05, edge.z) + dirn * 0.08
-	var ex: Array[RID] = [get_rid()]
-	var q := PhysicsRayQueryParameters3D.create(probe, probe + Vector3.DOWN * (rise.y + 0.1), collision_mask, ex)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
-		return                                       # no floor up there (or too steep)
-	var gain: float = (hit.position as Vector3).y - t.origin.y
-	if gain < 0.02 or gain > rise.y:
-		return
-	global_position.y += gain + 0.01
-	_step_vis = maxf(_step_vis - gain, -0.35)        # picture eases up instead of popping
+	if test_move(t, Vector3.UP * STEP_HEIGHT, head):
+		rise = head.get_travel().y - 0.005
+		if rise < 0.01:
+			return false                             # no headroom at all
+	var up := Vector3.UP * rise
+	var raised := t.translated(up)
+	var side := KinematicCollision3D.new()
+	if test_move(raised, motion, side):
+		# blocked up there too. Pressed against a wall beside stairs? Slide the
+		# walk along that wall and try again (else stairs along a wall can't be
+		# climbed while touching it); still blocked: it's a wall.
+		var wn := side.get_normal()
+		var slid := motion.slide(Vector3(wn.x, 0.0, wn.z).normalized()) if absf(wn.y) < 0.7 else Vector3.ZERO
+		if slid.length_squared() < motion.length_squared() * 0.04 or test_move(raised, slid):
+			return false
+		motion = slid
+	var over := raised.translated(motion)
+	var col := KinematicCollision3D.new()
+	if not test_move(over, Vector3.DOWN * (rise + 0.02), col):
+		return false
+	var drop := col.get_travel()
+	if Vector2(drop.x, drop.z).length() > 0.03:
+		return false        # it pushed us sideways out of something (a prop's slanted hull): not a step
+	var h := over.origin.y + drop.y - t.origin.y
+	# even a lip of a few millimetres counts: the body's flat bottom catches on it
+	# like a wall (RPD's front doorway has a 9.5 mm one)
+	if h < 0.001 or h > rise or col.get_normal().angle_to(Vector3.UP) > floor_max_angle:
+		return false
+	global_position = over.origin + Vector3(0.0, drop.y, 0.0)
 	velocity.y = 0.0
+	apply_floor_snap()
+	return true
 
 
 func _check_stuck(delta: float, dir: Vector3, spd: float) -> void:
-	var real := get_real_velocity()
-	if Vector2(real.x, real.z).length() < spd * 0.25:
-		_stuck_t += delta
-		if _stuck_t > 0.4:
-			_stuck_t = 0.0
+	# judged by how far we actually got, not this tick's speed: pressed on some
+	# props' slanted hulls the body jitters back and forth fast without getting anywhere
+	if _stuck_t == 0.0:
+		_stuck_from = global_position
+	_stuck_t += delta
+	if _stuck_t < 0.4:
+		return
+	var got := Game.hdist(global_position, _stuck_from)
+	_stuck_t = 0.0
+	if got < spd * 0.4 * 0.25:
+		if true:
 			stuck_strikes += 1
 			_strike_t = 0.0
+			_report_wall(dir)
 			# back off toward where the path came from (that was open), a bit sideways
 			var back := -dir
 			if path_i >= 1 and path_i - 1 < path.size():
@@ -394,8 +490,25 @@ func _check_stuck(delta: float, dir: Vector3, spd: float) -> void:
 			_unstick_t = 0.3 + 0.15 * mini(stuck_strikes, 4)
 			_repath_t = 0.0
 			path = PackedVector3Array()
-	else:
-		_stuck_t = 0.0
+
+
+## Bots: stuck against the map's own walls where the navmesh says there is open
+## floor (a painted walkable area under a low beam, a navmesh baked before the map
+## changed)? Tell the match, which stops sending bots through there.
+func _report_wall(dir: Vector3) -> void:
+	if m() == null or m().map_root == null:
+		return
+	var probe := KinematicCollision3D.new()
+	if not test_move(global_transform, Game.flat(dir).normalized() * 0.08, probe):
+		return
+	var c = probe.get_collider()
+	if c == null or not (c is StaticBody3D) or not m().map_root.is_ancestor_of(c):
+		return                     # an objective / object is in the way, not the map
+	var n := probe.get_normal()
+	var h := probe.get_position().y - global_position.y
+	if absf(n.y) > 0.35 or h < 0.2 or h > COLLIDER_MAX_HEIGHT - 0.05:
+		return                     # a step, a slope or a ceiling: not a wall
+	m().report_blocked(global_position, n, global_position + Game.flat(dir).normalized() * (body_radius + 0.1))
 
 
 ## Host: a remote player's character goes where their client says.
@@ -444,6 +557,19 @@ func navigate_to(goal: Vector3, delta: float, arrive := 0.7) -> bool:
 		_unstick_t -= delta
 		move_dir = _unstick_dir
 		return false
+	if _rejoin_t > 0.0:
+		# wedged somewhere no path leads out of (between props, a corner the
+		# navmesh doesn't reach): back out the way we came in, a bit at a time
+		_rejoin_t -= delta
+		while not _trail.is_empty() and Game.hdist(_trail[_trail.size() - 1], here) < 0.35:
+			_trail.remove_at(_trail.size() - 1)
+			_rejoin_left -= 1
+		if not _trail.is_empty() and _rejoin_left > 0:
+			move_dir = Game.flat(_trail[_trail.size() - 1] - here).normalized()
+			return false
+		_rejoin_t = 0.0
+		fail_streak = 0
+		_repath_t = 0.0
 	if Game.hdist(here, goal) <= arrive and absf(here.y - goal.y) < 2.0:
 		move_dir = Vector3.ZERO
 		return true
@@ -455,6 +581,16 @@ func navigate_to(goal: Vector3, delta: float, arrive := 0.7) -> bool:
 	if (path.is_empty() or _repath_t <= 0.0 or goal_moved) and _take_path_budget():
 		path = _inset_corners(m().find_path(here, goal))
 		path_i = mini(1, path.size() - 1)
+		# no way there, or the navmesh's way ends far from it (another floor,
+		# a closed-off room): the brain should pick something else
+		path_failed = path.size() < 2 or Game.hdist(path[path.size() - 1], goal) > maxf(arrive, 1.0) + 1.0
+		if path_failed:
+			fail_streak += 1
+			if fail_streak >= 3 and not _trail.is_empty():
+				_rejoin_t = 4.0
+				_rejoin_left = 3
+		else:
+			fail_streak = 0
 		path_goal = goal
 		_repath_t = 0.9 + randf() * 0.5
 		_path_age = 0.0
@@ -479,24 +615,47 @@ func _take_path_budget() -> bool:
 	return true
 
 
-## Paths hug corners exactly, which drives a body into the wall there: push
-## each corner out a little, away from what the path bends around (only where
-## that's still walkable).
+## Paths hug corners exactly, which drives a body into the wall there. Worse, the
+## level editor's walkable squares reach to within a few cm of walls, props and
+## door frames. So every bend of the path is pushed out until a body fits there
+## (tested against the real collision, not the navmesh), and a bend that can't
+## be cleared is left alone.
 func _inset_corners(p: PackedVector3Array) -> PackedVector3Array:
-	if p.size() < 3 or m() == null:
+	if p.size() < 3 or m() == null or not is_inside_tree():
 		return p
-	for i in range(1, mini(p.size() - 1, 4)):
-		var din := Game.flat(p[i] - p[i - 1])
-		var dout := Game.flat(p[i + 1] - p[i])
-		if din.length() < 0.05 or dout.length() < 0.05:
-			continue
-		var inside := dout.normalized() - din.normalized()
-		if inside.length() < 0.15:
-			continue          # nearly straight
-		var q: Vector3 = p[i] - inside.normalized() * 0.45
-		var on := m().snap_to_nav(q, Vector3.INF)
-		if on != Vector3.INF and Game.hdist(on, q) < 0.15:
-			p[i] = Vector3(q.x, p[i].y, q.z)
+	var space := get_world_3d().direct_space_state
+	if _clear_shape == null:
+		_clear_shape = CylinderShape3D.new()
+		_clear_shape.radius = body_radius + 0.08
+		_clear_shape.height = 1.1
+		_clear_q = PhysicsShapeQueryParameters3D.new()
+		_clear_q.shape = _clear_shape
+		_clear_q.collision_mask = Game.L_WORLD
+	for i in range(1, mini(p.size() - 1, 24)):
+		var q := p[i]
+		# the real floor there (the walkable squares sit a little above or below it)
+		var ray := PhysicsRayQueryParameters3D.create(q + Vector3.UP * 0.9, q + Vector3.DOWN * 1.2, Game.L_WORLD)
+		var hit := space.intersect_ray(ray)
+		var floor_y: float = hit.position.y if not hit.is_empty() else q.y
+		var moved := Vector3.ZERO
+		for _k in 3:
+			# from above a step's height to head height: walls, frames, props
+			_clear_q.transform = Transform3D(Basis(), Vector3(q.x + moved.x, floor_y + 0.55 + 0.55, q.z + moved.z))
+			var info := space.get_rest_info(_clear_q)
+			if info.is_empty():
+				break
+			var n: Vector3 = Game.flat(info.normal)
+			if n.length() < 0.3:
+				break                       # a ceiling or a floor edge: nothing to push from
+			n = n.normalized()
+			var c: Vector3 = info.point
+			var gap := Game.flat(Vector3(q.x + moved.x, 0, q.z + moved.z) - Vector3(c.x, 0, c.z)).dot(n)
+			moved += n * (_clear_shape.radius - gap + 0.02)
+			if moved.length() > 0.6:
+				moved = Vector3.ZERO      # too tight to fix here: leave it
+				break
+		if moved != Vector3.ZERO:
+			p[i] = Vector3(q.x + moved.x, q.y, q.z + moved.z)
 	return p
 
 
@@ -548,12 +707,18 @@ func perk_event(event: String, args := {}) -> void:
 func build_body(color: Color, radius: float, height: float, model: PackedScene) -> void:
 	body_height = height
 	body_radius = radius
+	# A flat-bottomed cylinder, not a capsule: a capsule's round bottom rides up
+	# step edges (the "fling") and hangs off them; a flat bottom sits on the step.
+	# The physics body is never taller than the walkable area is baked for
+	# (MapTools: 1.8 m). A 2.6 m killer used to wedge under every door the
+	# navmesh said was fine; the model can still be as tall as it likes.
+	var col_h := minf(height, COLLIDER_MAX_HEIGHT)
 	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = radius
-	cap.height = height
-	cs.shape = cap
-	cs.position.y = height * 0.5
+	var cyl := CylinderShape3D.new()
+	cyl.radius = radius
+	cyl.height = col_h
+	cs.shape = cyl
+	cs.position.y = col_h * 0.5
 	add_child(cs)
 	vis = Node3D.new()
 	vis.name = "Visual"

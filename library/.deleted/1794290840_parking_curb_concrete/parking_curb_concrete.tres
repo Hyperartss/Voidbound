@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dvf657j8gepb4"]
+
+[ext_resource type="PackedScene" uid="uid://cdsyreb5agmi4" path="res://library/props/Items/city_props_pack_vol_2/parts/parking_curb_concrete/parking_curb_concrete.scn" id="1_vg4d3"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_qswkk"]
+[ext_resource type="Texture2D" uid="uid://dxipuhb68q4au" path="res://library/props/Items/city_props_pack_vol_2/parts/parking_curb_concrete/parking_curb_concrete_thumb.png" id="3_qswkk"]
+
+[resource]
+script = ExtResource("2_qswkk")
+id = "city_props_pack_vol_2_parking_curb_concrete"
+display_name = "parking curb concrete"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "parking", "curb", "concrete")
+scene = ExtResource("1_vg4d3")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › parking_curb_concrete"
+thumbnail = ExtResource("3_qswkk")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

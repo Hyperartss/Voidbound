@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://0xle3v1ur214"]
+
+[ext_resource type="PackedScene" uid="uid://de82xyu4tym04" path="res://library/props/Clutter/vent/vent.scn" id="1_6mm7u"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_goj1l"]
+[ext_resource type="Texture2D" uid="uid://fkr7pd55ar0p" path="res://library/props/Clutter/vent/vent_thumb.png" id="3_goj1l"]
+
+[resource]
+script = ExtResource("2_goj1l")
+id = "city_props_pack_vol_2_vent"
+display_name = "vent"
+category = "Clutter"
+tags = PackedStringArray("sketchfab", "props", "city", "pack", "vol", "vent")
+scene = ExtResource("1_6mm7u")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/city_props_pack_vol_2/city_props_pack_vol_2.fbx › vent"
+thumbnail = ExtResource("3_goj1l")
+part_of = "res://library/props/Items/city_props_pack_vol_2/city_props_pack_vol_2.tres"

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://b7fah0fmf7y26"]
+
+[ext_resource type="PackedScene" uid="uid://teal5wpxbk6n" path="res://library/props/Items/citypropscollection/parts/pallet1/pallet1.scn" id="1_obji4"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_u07u1"]
+[ext_resource type="Texture2D" uid="uid://clxoajubeync4" path="res://library/props/Items/citypropscollection/parts/pallet1/pallet1_thumb.png" id="3_u07u1"]
+
+[resource]
+script = ExtResource("2_u07u1")
+id = "citypropscollection_pallet1"
+display_name = "pallet1"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "pallet1")
+scene = ExtResource("1_obji4")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › pallet1"
+thumbnail = ExtResource("3_u07u1")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

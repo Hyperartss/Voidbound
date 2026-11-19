@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://dt8n7ywfgupfi"]
+
+[ext_resource type="PackedScene" uid="uid://fgn47vmri2fw" path="res://library/props/Items/citypropscollection/parts/drain/drain.scn" id="1_v7ok8"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_1w048"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/drain/drain_thumb.png" id="3_1w048"]
+
+[resource]
+script = ExtResource("2_1w048")
+id = "citypropscollection_drain"
+display_name = "Drain"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "drain")
+scene = ExtResource("1_v7ok8")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › Drain"
+thumbnail = ExtResource("3_1w048")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

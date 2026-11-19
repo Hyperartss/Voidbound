@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropData" format=3 uid="uid://bcomlw4wetpsr"]
+
+[ext_resource type="PackedScene" uid="uid://cblj43ikqdd1n" path="res://library/props/Items/citypropscollection/parts/concretebench/concretebench.scn" id="1_1fy6a"]
+[ext_resource type="Script" uid="uid://cjj1214xunenc" path="res://scripts/data/prop_data.gd" id="2_6ej5u"]
+[ext_resource type="Texture2D" path="res://library/props/Items/citypropscollection/parts/concretebench/concretebench_thumb.png" id="3_6ej5u"]
+
+[resource]
+script = ExtResource("2_6ej5u")
+id = "citypropscollection_concretebench"
+display_name = "ConcreteBench"
+category = "Items"
+tags = PackedStringArray("sketchfab", "props", "citypropscollection", "concretebench")
+scene = ExtResource("1_1fy6a")
+source_file = "/media/hyper/Storage HDD/Asset Library/Models/Sketchfab/Props/CityPropsCollection/CityPropsCollection.fbx › ConcreteBench"
+thumbnail = ExtResource("3_6ej5u")
+part_of = "res://library/props/Items/citypropscollection/citypropscollection.tres"

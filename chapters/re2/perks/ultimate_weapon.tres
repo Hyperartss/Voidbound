@@ -1,12 +1,14 @@
-[gd_resource type="Resource" script_class="PerkData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="PerkData" format=3 uid="uid://bdqj52i47gr3m"]
 
-[ext_resource type="Script" path="res://scripts/data/perk_data.gd" id="1"]
+[ext_resource type="Script" uid="uid://ngxdb5ynlcdy" path="res://scripts/data/perk_data.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://ctoahruihh2s6" path="res://chapters/re2/art/ultimate_weapon.png" id="1_ni5d1"]
 
 [resource]
 script = ExtResource("1")
 id = "ultimate_weapon"
 display_name = "Ultimate Weapon"
 description = "W.I.P"
-role = 0
+icon = ExtResource("1_ni5d1")
+drink_color = Color(0.7882353, 0.10980392, 0.10980392, 0.2784314)
 owner_character = "mrx"
 bloodpoint_cost = 5000
