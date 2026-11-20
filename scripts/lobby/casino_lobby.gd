@@ -12,8 +12,15 @@ const C_TEXT := Color(0.95, 0.92, 0.85)
 const C_DIM := Color(0.7, 0.64, 0.58)
 const C_GOLD := Color(1.0, 0.8, 0.35)
 const C_RED := Color(0.85, 0.2, 0.22)
+## Chips each player gets for the map roulette. Chips are the vote, not money.
+const CHIPS_PER_PLAYER := 5
 
-enum Station { PLAY, LOADOUT, BAR }
+enum Station { PLAY, LOADOUT, ROULETTE, BAR }
+## The room's roulette wheel sits on the lounge table near the middle of the floor
+## (room space 3.5, 3.7, -1.4): this station looks down on it while it spins,
+## from well above the table so the whole disc and the ball stay in frame.
+const ROULETTE_CAM := Vector3(3.2, 6.0, 1.9)
+const ROULETTE_LOOK := Vector3(3.49, 3.72, -1.45)
 
 var station := Station.PLAY
 var cam: Camera3D
@@ -23,6 +30,7 @@ var _cam_t := 1.0
 var _stations := {
 	Station.PLAY: Transform3D(Basis(), Vector3(0, 6.65, 48.83)),
 	Station.LOADOUT: Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-28.39)), Vector3(0, 6.65, -10.41)),
+	Station.ROULETTE: Transform3D(Basis.looking_at(ROULETTE_LOOK - ROULETTE_CAM, Vector3.UP), ROULETTE_CAM),
 	Station.BAR: Transform3D(Basis(Vector3.UP, deg_to_rad(-90)), Vector3(8.3, 5.78, 0.06)),
 }
 var _ui: Control
@@ -38,9 +46,12 @@ var _status: Label
 var _map_choice := ""
 var _bet_side := ""
 var _bet_amount := 0
+var _banner: Label
 var _ip_edit: LineEdit
 var _name_edit: LineEdit
 var _watchers: Array = []
+var _wheel: LobbyWheel
+var _pending_map := ""
 
 
 func _ready() -> void:
@@ -49,6 +60,7 @@ func _ready() -> void:
 	Profile.changed.connect(_refresh)
 	Net.roster_changed.connect(_refresh)
 	Net.status_changed.connect(func(t): if _status: _status.text = t)
+	Net.roulette_spun.connect(_on_roulette)
 	go(Station.PLAY, true)
 	_refresh()
 
@@ -101,6 +113,11 @@ func _build_world() -> void:
 			w.rotation.y = atan2(pos.x - t.x, pos.z - t.z)
 			add_child(w)
 			_watchers.append(w)
+	# the room's own roulette wheel, lifted out of the room mesh so it can turn
+	_wheel = LobbyWheel.new()
+	add_child(_wheel)
+	_wheel.build(casino)
+	_wheel.landed.connect(_on_wheel_landed)
 	cam = Camera3D.new()
 	cam.fov = 60.0
 	cam.far = 300.0
@@ -214,6 +231,7 @@ func _build_ui() -> void:
 	var title := CardUI.label("VOIDBOUND", 30, C_GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	title.custom_minimum_size.x = 230
 	hb.add_child(title)
+	# ROULETTE is not a tab: the wheel only pulls the camera around when it spins.
 	for s in [[Station.PLAY, "PLAY"], [Station.LOADOUT, "LOADOUT"], [Station.BAR, "THE BAR (STORE)"]]:
 		var b := Button.new()
 		b.text = s[1]
@@ -253,6 +271,17 @@ func _build_ui() -> void:
 		_panels[s].offset_right = 900
 		_panels[s].offset_bottom = -20
 	_status = CardUI.label(Net.status, 15, C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	# the line across the screen while the wheel turns
+	_banner = CardUI.label("", 24, C_GOLD)
+	_banner.anchor_left = 0.0
+	_banner.anchor_right = 1.0
+	_banner.anchor_top = 1.0
+	_banner.anchor_bottom = 1.0
+	_banner.offset_top = -116
+	_banner.offset_bottom = -72
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.visible = false
+	_ui.add_child(_banner)
 
 
 func _panel_style(c: Color) -> StyleBoxFlat:
@@ -268,12 +297,21 @@ func _panel_style(c: Color) -> StyleBoxFlat:
 	return sb
 
 
-func _clear(p: Control) -> VBoxContainer:
+func _clear(p: Control, scroll := false) -> VBoxContainer:
 	for c in p.get_children():
 		c.queue_free()
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
-	p.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if scroll:
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.add_child(sc)
+		sc.add_child(v)
+	else:
+		p.add_child(v)
 	return v
 
 
@@ -307,7 +345,7 @@ func _refresh() -> void:
 
 # ---------------------------------------------------------------- PLAY
 func _build_play() -> void:
-	var v := _clear(_panels[Station.PLAY])
+	var v := _clear(_panels[Station.PLAY], true)
 	if _status.get_parent():
 		_status.get_parent().remove_child(_status)
 	if not Net.in_session():
@@ -364,23 +402,8 @@ func _build_play() -> void:
 		var rb := _btn("READY ✔" if me.get("ready", false) else "READY", func(): Net.set_ready(not Net.me().get("ready", false)), Vector2(150, 40))
 		row.add_child(rb)
 	row.add_child(_btn("LEAVE TABLE", func(): Net.leave(), Vector2(150, 40)))
-	# map (host)
-	if Net.is_host():
-		var mr := HBoxContainer.new()
-		mr.add_child(CardUI.label("Map ", 16, C_TEXT, HORIZONTAL_ALIGNMENT_LEFT))
-		var ob := OptionButton.new()
-		ob.add_item("Random")
-		var maps: Array = Catalog.maps()
-		for md in maps:
-			ob.add_item(md.display_name)
-		var cur := 0
-		for i in maps.size():
-			if maps[i].id == _map_choice:
-				cur = i + 1
-		ob.select(cur)
-		ob.item_selected.connect(func(i): _map_choice = "" if i == 0 else maps[i - 1].id)
-		mr.add_child(ob)
-		v.add_child(mr)
+	# the map roulette: chips on a number, the wheel picks the map
+	v.add_child(_roulette_board())
 	# the Watchers' line
 	v.add_child(_h("THE WATCHERS' BOOK", 18))
 	var br := HBoxContainer.new()
@@ -407,12 +430,162 @@ func _build_play() -> void:
 	v.add_child(CardUI.label("Win: double your money · Lose: the house takes it · Push: money back. (2 survivors busted = push)", 13, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	if Net.is_host():
 		var ready := Net.everyone_ready()
-		v.add_child(_btn("START MATCH" if ready else "START (waiting for READY)", func(): Net.start_match(_map_choice), Vector2(0, 52), not ready))
+		v.add_child(_btn("SPIN THE WHEEL" if ready else "SPIN (waiting for READY)", func(): _spin(), Vector2(0, 52), not ready))
+	else:
+		v.add_child(CardUI.label("The host spins the wheel once everyone is ready.", 14, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	v.add_child(_status)
 
 
 func _push_bet() -> void:
 	Net.set_bet(_bet_side, _bet_amount if _bet_side != "" else 0)
+
+
+# ---------------------------------------------------------------- map roulette
+## The betting layout beside the wheel: one numbered line per map, the chips on
+## it, and the buttons that put this player's chips down or take them back.
+func _roulette_board() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.add_child(_h("THE MAP ROULETTE", 18))
+	v.add_child(CardUI.label("Chips are the vote: %d each, put them on a number and the roulette on the floor picks from what is on the table." % CHIPS_PER_PLAYER, 13, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	var maps: Array = Catalog.maps()
+	var tallies := Net.chips_on()
+	var grid := VBoxContainer.new()
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("separation", 3)
+	v.add_child(grid)
+	var mine := _my_chips()
+	var spent := _chips_spent()
+	for i in maps.size():
+		var md: MapData = maps[i]
+		var on: int = int(tallies.get(md.id, 0))
+		var own: int = int(mine.get(md.id, 0))
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 6)
+		var num := CardUI.label(str(i + 1), 15, C_GOLD if on > 0 else C_DIM)
+		num.custom_minimum_size.x = 20
+		line.add_child(num)
+		var nm := CardUI.label(md.display_name, 14, C_TEXT if on > 0 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.clip_text = true
+		line.add_child(nm)
+		# labels that clip have no minimum width, so every fixed column sets one
+		var tally := CardUI.label("\u25cf %d" % on, 14, C_GOLD if on > 0 else C_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+		tally.custom_minimum_size.x = 46
+		line.add_child(tally)
+		var own_lbl := CardUI.label("(%d)" % own, 12, Color(0.55, 0.85, 0.6), HORIZONTAL_ALIGNMENT_RIGHT)
+		own_lbl.custom_minimum_size.x = 30
+		line.add_child(own_lbl)
+		var id := md.id
+		line.add_child(_btn("+ CHIP", func(): _place_chip(id), Vector2(70, 26), spent >= CHIPS_PER_PLAYER))
+		line.add_child(_btn("\u2212", func(): _take_chip(id), Vector2(26, 26), own == 0))
+		grid.add_child(line)
+	if maps.is_empty():
+		grid.add_child(CardUI.label("No maps installed.", 14, C_DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	var left := CHIPS_PER_PLAYER - spent
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	var yours := CardUI.label("Your chips: %d / %d" % [left, CHIPS_PER_PLAYER], 13, C_GOLD if left > 0 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	yours.custom_minimum_size.x = 190
+	foot.add_child(yours)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(gap)
+	foot.add_child(_btn("LOOK AT THE WHEEL", func(): go(Station.ROULETTE), Vector2(160, 26)))
+	grid.add_child(foot)
+	return v
+
+
+func _my_chips() -> Dictionary:
+	return Net.me().get("chips", {})
+
+
+func _chips_spent() -> int:
+	var n := 0
+	var mine := _my_chips()
+	for map_id in mine:
+		n += int(mine[map_id])
+	return n
+
+
+func _place_chip(map_id: String, count := 1) -> void:
+	if not Net.in_session():
+		return
+	var room := CHIPS_PER_PLAYER - _chips_spent()
+	if room <= 0:
+		return
+	var chips := _my_chips().duplicate()
+	chips[map_id] = int(chips.get(map_id, 0)) + mini(count, room)
+	Net.set_chips(chips)
+
+
+func _take_chip(map_id: String) -> void:
+	var chips := _my_chips().duplicate()
+	var n := int(chips.get(map_id, 0)) - 1
+	if n <= 0:
+		chips.erase(map_id)
+	else:
+		chips[map_id] = n
+	Net.set_chips(chips)
+
+
+## Host only: pick the winner from the chips on the table and turn the wheel.
+func _spin() -> void:
+	if not Net.is_host() or _wheel == null or not _wheel.found or _wheel.is_turning():
+		return
+	var maps: Array = Catalog.maps()
+	if maps.is_empty():
+		return
+	var tallies := Net.chips_on()
+	var total := 0
+	for md in maps:
+		total += int(tallies.get(md.id, 0))
+	var pick: MapData = maps[randi() % maps.size()]
+	if total > 0:
+		var roll := randi() % total
+		for md in maps:
+			roll -= int(tallies.get(md.id, 0))
+			if roll < 0:
+				pick = md
+				break
+	_map_choice = pick.id
+	go(Station.ROULETTE)
+	Net.spin_roulette(pick.id)
+
+
+func _show_banner(text: String, hide_after := 0.0) -> void:
+	if _banner == null:
+		return
+	_banner.text = text
+	_banner.visible = text != ""
+	if hide_after > 0.0:
+		var t := get_tree().create_timer(hide_after)
+		t.timeout.connect(func() -> void:
+			if is_instance_valid(_banner) and _banner.text == text:
+				_banner.visible = false)
+
+
+func _on_wheel_landed() -> void:
+	var md: MapData = Catalog.map(_pending_map)
+	var num: int = Catalog.maps().find(md) + 1 if md else 0
+	_show_banner("%d  ·  %s" % [num, md.display_name if md else _pending_map], 5.0)
+	if Net.is_host():
+		await get_tree().create_timer(0.55).timeout
+		if is_inside_tree() and Net.in_session() and not Net.in_match:
+			Net.start_match(_pending_map)
+
+
+## Every table hears the host's spin: turn the wheel, then the host starts.
+func _on_roulette(map_id: String) -> void:
+	_map_choice = map_id
+	_pending_map = map_id
+	go(Station.ROULETTE)
+	if _wheel == null or not is_instance_valid(_wheel) or not _wheel.found:
+		if Net.is_host():
+			Net.start_match(map_id)
+		return
+	_show_banner("CHIPS DOWN  ·  THE WHEEL IS TURNING")
+	_wheel.spin()
 
 
 func _seat_card(seat: int) -> Control:

@@ -10,6 +10,8 @@ signal roster_changed
 signal status_changed(text: String)
 signal match_requested(config: Dictionary)
 signal left_session(reason: String)
+## The host turned the table's map roulette: every lobby spins to this map.
+signal roulette_spun(map_id: String)
 
 const PORT := 7777
 const SEATS := 5
@@ -96,7 +98,7 @@ func _my_info() -> Dictionary:
 	return {
 		"name": Game.player_name, "seat": -1, "ready": false,
 		"loadouts": {"killer": Profile.loadouts.killer.duplicate(true), "survivor": Profile.loadouts.survivor.duplicate(true)},
-		"bet": "", "wager": 0,
+		"bet": "", "wager": 0, "chips": {},
 	}
 
 
@@ -150,6 +152,7 @@ func _register(info: Dictionary) -> void:
 	info.ready = false
 	info.bet = ""
 	info.wager = 0
+	info.chips = {}
 	info.name = str(info.get("name", "Player")).substr(0, 20)
 	players[id] = info
 	_broadcast_roster()
@@ -188,6 +191,21 @@ func set_bet(side: String, wager: int) -> void:
 	_update_me({"bet": side, "wager": wager})
 
 
+## The lobby map vote: this player's chips, map id -> how many.
+func set_chips(chips: Dictionary) -> void:
+	_update_me({"chips": chips})
+
+
+## Everyone's chips summed per map: the roulette's wedge widths.
+func chips_on() -> Dictionary:
+	var out := {}
+	for id in players:
+		var chips: Dictionary = players[id].get("chips", {})
+		for map_id in chips:
+			out[map_id] = int(out.get(map_id, 0)) + int(chips[map_id])
+	return out
+
+
 func push_loadouts() -> void:
 	_update_me({"loadouts": {"killer": Profile.loadouts.killer.duplicate(true), "survivor": Profile.loadouts.survivor.duplicate(true)}})
 
@@ -210,7 +228,7 @@ func _rpc_update(fields: Dictionary) -> void:
 func _apply_update(id: int, fields: Dictionary) -> void:
 	if not players.has(id):
 		return
-	for k in ["ready", "bet", "wager", "loadouts"]:
+	for k in ["ready", "bet", "wager", "loadouts", "chips"]:
 		if fields.has(k):
 			players[id][k] = fields[k]
 	_broadcast_roster()
@@ -289,6 +307,22 @@ func start_match(map_id := "") -> void:
 		_begin.rpc(config)
 	else:
 		_begin(config)
+
+
+## Host only: turn the map roulette. Every table spins to the same map, then
+## the host starts the match on it.
+func spin_roulette(map_id: String) -> void:
+	if not is_host():
+		return
+	if online:
+		_rpc_roulette.rpc(map_id)
+	else:
+		roulette_spun.emit(map_id)
+
+
+@rpc("authority", "reliable", "call_local")
+func _rpc_roulette(map_id: String) -> void:
+	roulette_spun.emit(map_id)
 
 
 @rpc("authority", "reliable", "call_local")

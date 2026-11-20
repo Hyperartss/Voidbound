@@ -16,7 +16,11 @@ Open the project in Godot 4.7 and press Play (F5). The first import takes a minu
 - **HOST GAME** – opens a table on UDP port 7777. Friends click **JOIN GAME** with your IP.
 - **PRACTICE ALONE** – the same table offline; every empty seat is a bot.
 - At the table click a seat (KILLER or SURVIVOR 1–4) to sit there, or **WATCH ONLY**.
-  Friends press **READY**, the host picks a map and presses **START MATCH**. Empty seats are bots.
+  Friends press **READY**, then the host turns the **map roulette**. Every player gets 5 chips
+  to put on a map — chips are the vote and cost nothing, and only maps with chips on them can
+  come up. The camera flies down to the lobby's own roulette table and the wheel really turns
+  (its numbered face is lifted out of the room mesh for the spin) with the ball running the other
+  way round the rim, before the map it settled on is announced and played. Empty seats are bots.
 - **The Watchers' book**: bet bloodpoints on the killer or the survivors before the match.
 
 **LOADOUT** (the card tables): pick your character, item token and up to 4 perk cards, for the
@@ -70,7 +74,8 @@ scripts/
   actors/        actor.gd, survivor.gd, killer.gd, character_rig.gd (procedural animation)
   brains/        player_brain.gd (controls + camera), survivor_ai.gd, killer_ai.gd, spectator_cam.gd
   objectives/    generator.gd, hook.gd, exit_gate.gd
-  lobby/         casino_lobby.gd (the three stations), card_ui.gd (cards & chips)
+  lobby/         casino_lobby.gd (the three stations), card_ui.gd (cards & chips),
+                 lobby_wheel.gd (spins the room's own roulette wheel)
   powers/        base classes for perks, items, killer powers, survivor abilities
   content/       anim_clip.gd (animation clips for the rig)
 addons/voidbound_workshop/   the editor Workshop (cards, animations, map dock)
