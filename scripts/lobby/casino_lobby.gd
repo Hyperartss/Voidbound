@@ -77,10 +77,31 @@ func _build_world() -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.03, 0.02, 0.04)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.55, 0.45, 0.4)
-	e.ambient_light_energy = 0.55
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.ambient_light_color = Color(0.55, 0.46, 0.46)
+	e.ambient_light_energy = 1.15
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_white = 6.0
+	e.tonemap_exposure = 1.3
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.06
+	e.adjustment_saturation = 1.08
+	# contact shadow in the corners, reflections in the polished floor, bloom on
+	# the lamps: the room reads as a lit place instead of a flat one
+	e.ssao_enabled = true
+	e.ssao_radius = 1.8
+	e.ssao_intensity = 1.4
+	e.ssao_power = 1.3
+	e.ssao_detail = 0.6
+	e.ssr_enabled = true
+	e.ssr_max_steps = 48
+	e.ssr_fade_in = 0.15
+	e.ssr_fade_out = 2.0
+	e.ssr_depth_tolerance = 0.4
 	e.glow_enabled = true
+	e.glow_intensity = 0.7
+	e.glow_bloom = 0.08
+	e.glow_hdr_threshold = 0.85
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.12, 0.06, 0.08)
 	e.fog_density = 0.008
@@ -88,17 +109,35 @@ func _build_world() -> void:
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
-	sun.light_energy = 0.35
+	sun.light_energy = 0.5
 	sun.light_color = Color(1.0, 0.85, 0.7)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 60.0
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_blur = 1.5
+	sun.light_angular_distance = 0.5
 	add_child(sun)
-	# warm lamps over the card tables, the bar and the slots
+	# warm lamps over the card tables, the bar and the slots. Downward cones
+	# rather than bare point lights: one shadow map each instead of six, and the
+	# pools of light they throw are what makes the room read as lit.
 	for p in [Vector3(-15.6, 7, -31), Vector3(0, 7, -31), Vector3(15.6, 7, -31), Vector3(-15.6, 7, -16.7),
 			Vector3(0, 7, -16.7), Vector3(15.6, 7, -16.7), Vector3(18, 7, 0), Vector3(-10, 7, 20), Vector3(10, 7, 20), Vector3(0, 8, 40)]:
-		var l := OmniLight3D.new()
+		var l := SpotLight3D.new()
 		l.position = p
-		l.omni_range = 16.0
-		l.light_energy = 1.6
-		l.light_color = Color(1.0, 0.78, 0.5)
+		l.rotation_degrees = Vector3(-90, 0, 0)
+		l.spot_range = 22.0
+		l.spot_angle = 62.0
+		l.spot_angle_attenuation = 1.2
+		l.light_energy = 4.6
+		l.light_color = Color(1.0, 0.8, 0.55)
+		l.light_specular = 0.6
+		l.shadow_enabled = true
+		l.shadow_blur = 1.2
+		l.shadow_bias = 0.05
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 42.0
+		l.distance_fade_length = 12.0
 		add_child(l)
 	# the Watchers: hooded figures around the card tables
 	var rng := RandomNumberGenerator.new()

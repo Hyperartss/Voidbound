@@ -36,6 +36,13 @@ static func get_stream(kind: String) -> AudioStream:
 	return s
 
 
+## Build every sound up front, at start-up: synthesising one mid-match (a
+## generator finishing, a pallet breaking) dropped a frame the first time.
+static func prewarm() -> void:
+	for k in ["heartbeat", "gen", "pallet", "break", "vault", "hit"]:
+		get_stream(k)
+
+
 static func _thump(t: float, at: float) -> float:
 	var x := t - at
 	if x < 0.0:

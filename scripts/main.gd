@@ -32,6 +32,7 @@ var _test_seat := 1
 
 
 func _ready() -> void:
+	Sfx.prewarm()
 	for a in OS.get_cmdline_user_args():
 		if a == "--autotest":
 			_autotest = true

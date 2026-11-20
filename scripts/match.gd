@@ -44,7 +44,9 @@ var results := {}
 var _nav_map: RID
 var _nav_region: NavigationRegion3D
 var _nav_edit: NavigationMesh = null   # our own copy once bots have taught us where it's wrong
-var _nav_grid := {}                    # 1 m cell -> polygon indices (built on first use)
+var _nav_grid := {}                    # 1 m cell -> polygon indices (indexed on the worker thread)
+var _nav_cells: Array = []             # polygon -> its grid cells, so a repair renumbers without re-reading
+var _nav_task: NavRepair = null        # a repair running off the main thread
 var _blocked := {}                     # where a bot was stuck on a wall -> times it happened near there
 var _loaded_peers := {}
 var _wait_t := 0.0
@@ -53,6 +55,10 @@ var _input_seen := {}           # peer -> [attack_n, ability_n, struggle_n, wigg
 var _odds_t := 0.0
 var _favored := "even"
 var _sounds := {}
+var _sfx_players: Array = []           # pooled one-shot 3D audio voices
+var _sfx_next := 0
+var _burst_meshes := {}                # spark colour -> its one mesh/material
+const SFX_VOICES := 12
 
 
 func configure(c: Dictionary) -> void:
@@ -65,6 +71,10 @@ func _ready() -> void:
 	_build()
 
 
+func _process(_delta: float) -> void:
+	_poll_nav_repair()
+
+
 # ---------------------------------------------------------------- building
 func _build() -> void:
 	seed(int(config.get("seed", 0)))
@@ -72,6 +82,7 @@ func _build() -> void:
 	map_root = map_data.scene.instantiate()
 	add_child(map_root)
 	MapTools.add_collision(map_root.get_node_or_null("Model") if map_root.has_node("Model") else map_root)
+	_enhance_lighting()
 	var nav_region: NavigationRegion3D = map_root.find_children("*", "NavigationRegion3D", true, false).front() if not map_root.find_children("*", "NavigationRegion3D", true, false).is_empty() else null
 	if nav_region == null or nav_region.navigation_mesh == null:
 		nav_region = NavigationRegion3D.new()
@@ -788,15 +799,28 @@ func _play_local(pos: Vector3, kind: String, db: float, a) -> void:
 		stream = Sfx.get_stream(kind)
 	if stream == null:
 		return
-	var p := AudioStreamPlayer3D.new()
+	var p := _sfx_player()
 	p.stream = stream
 	p.volume_db = db
-	p.max_distance = 45.0
-	p.unit_size = 8.0
-	add_child(p)
 	p.global_position = pos
 	p.play()
-	p.finished.connect(p.queue_free)
+
+
+## A reused one-shot 3D voice. Making a player per sound built a new audio
+## server voice (and hitched) every time something was hurt or a pallet fell.
+func _sfx_player() -> AudioStreamPlayer3D:
+	if _sfx_players.is_empty():
+		for i in SFX_VOICES:
+			var np := AudioStreamPlayer3D.new()
+			np.max_distance = 45.0
+			np.unit_size = 8.0
+			np.bus = &"Master"
+			add_child(np)
+			_sfx_players.append(np)
+	var p: AudioStreamPlayer3D = _sfx_players[_sfx_next]
+	_sfx_next = (_sfx_next + 1) % _sfx_players.size()
+	p.stop()
+	return p
 
 
 func fx_burst(pos: Vector3, color: Color) -> void:
@@ -820,18 +844,29 @@ func _burst_local(pos: Vector3, color: Color) -> void:
 	pm.scale_min = 0.6
 	pm.color = color
 	p.process_material = pm
+	p.draw_pass_1 = _burst_mesh(color)
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
+
+
+## Sparks share one mesh per colour: a fresh StandardMaterial3D each burst made
+## the renderer compile the same shader again and dropped a frame.
+func _burst_mesh(color: Color) -> Mesh:
+	var m: Mesh = _burst_meshes.get(color)
+	if m != null:
+		return m
 	var sm := SphereMesh.new()
 	sm.radius = 0.04
 	sm.height = 0.08
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.material = mat
-	p.draw_pass_1 = sm
-	add_child(p)
-	p.global_position = pos
-	p.emitting = true
-	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
+	_burst_meshes[color] = sm
+	return sm
 
 
 # ---------------------------------------------------------------- queries
@@ -848,12 +883,65 @@ func snap_to_nav(p: Vector3, fallback: Vector3) -> Vector3:
 	return q
 
 
+## Screen-space lighting the maps don't set up themselves: contact shadow,
+## reflections, bloom, filmic contrast and actual sun shadows. Applied to the
+## map's own WorldEnvironment when it has one, so a map can still opt out by
+## giving itself an environment with these already on.
+func _enhance_lighting() -> void:
+	var we: WorldEnvironment = null
+	for n in map_root.find_children("*", "WorldEnvironment", true, false):
+		we = n
+		break
+	if we == null:
+		we = WorldEnvironment.new()
+		we.name = "Lighting"
+		map_root.add_child(we)
+	var e: Environment = we.environment
+	if e == null:
+		e = Environment.new()
+		we.environment = e
+	e.ssao_enabled = true
+	e.ssao_radius = 1.4
+	e.ssao_intensity = 1.5
+	e.ssao_power = 1.5
+	e.ssao_detail = 0.5
+	e.ssr_enabled = true
+	e.ssr_max_steps = 40
+	e.ssr_fade_in = 0.2
+	e.ssr_fade_out = 2.0
+	e.ssr_depth_tolerance = 0.5
+	e.glow_enabled = true
+	e.glow_intensity = 0.55
+	e.glow_bloom = 0.06
+	e.glow_hdr_threshold = 0.9
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	if e.tonemap_mode == Environment.TONE_MAPPER_LINEAR:
+		e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_white = 6.0
+	e.tonemap_exposure = 1.12
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.04
+	e.adjustment_saturation = 1.05
+	for n in map_root.find_children("*", "DirectionalLight3D", true, false):
+		var sun: DirectionalLight3D = n
+		sun.shadow_enabled = true
+		sun.shadow_blur = 1.2
+		sun.light_angular_distance = 0.4
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = 70.0
+		sun.directional_shadow_blend_splits = true
+
+
 ## Host: a bot was stuck against the map's wall (`normal`), standing at `feet`
 ## with its front at `ahead`. Twice at the same place: the navmesh has
 ## walkable floor where a body can't go (a wall, a beam too low to pass under),
 ## so take that bit out of it and the bots' paths go around. A navmesh never
 ## reaches into a wall, so polygons there are wrong. Only this match's copy of
 ## the navmesh changes; the map file is left alone.
+##
+## The map navmeshes are huge (tens of thousands of tiny polygons: indexing one
+## costs ~90 ms), so the whole job runs on a worker thread and the region is
+## handed the new mesh once it is done. Nothing of it touches a frame.
 func report_blocked(feet: Vector3, normal: Vector3, ahead: Vector3) -> void:
 	if not is_host or _nav_region == null or _nav_region.navigation_mesh == null:
 		return
@@ -868,58 +956,52 @@ func report_blocked(feet: Vector3, normal: Vector3, ahead: Vector3) -> void:
 		_blocked[feet] = 1
 	if hits % 2 != 0 or hits > 10:
 		return
-	if _nav_edit == null:
-		_nav_edit = _nav_region.navigation_mesh.duplicate()
-		_build_nav_grid()
-	var verts := _nav_edit.get_vertices()
-	var cut := {}
+	if _nav_task != null:
+		return                    # one repair at a time
 	# just inside the wall, and where the body was trying to put its front
 	# (a little around each: a body pressed on a wall sits right on the edge of a piece)
 	var samples := []
 	for c in [ahead, ahead - Game.flat(normal).normalized() * 0.2]:
 		for o in [Vector3.ZERO, Vector3(0.12, 0, 0), Vector3(-0.12, 0, 0), Vector3(0, 0, 0.12), Vector3(0, 0, -0.12)]:
 			samples.append(c + o)
-	for at in samples:
-		var cell := Vector2i(floori(at.x), floori(at.z))
-		for i in _nav_grid.get(cell, []):
-			if cut.has(i):
-				continue
-			var poly := _nav_edit.get_polygon(i)
-			var pts := PackedVector2Array()
-			var ys := 0.0
-			for vi in poly:
-				pts.append(Vector2(verts[vi].x, verts[vi].z))
-				ys += verts[vi].y
-			ys /= maxf(1.0, poly.size())
-			if absf(ys - feet.y) > 1.0 or not Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), pts):
-				continue
-			var area := 0.0
-			var mid := Vector2.ZERO
-			for j in pts.size():
-				area += pts[j].cross(pts[(j + 1) % pts.size()])
-				mid += pts[j]
-			if absf(area) * 0.5 > 6.0:
-				continue          # a big piece: taking it out could cut off a whole room
-			# only if a body can't stand in the middle of it either (a doorway's
-			# squares pass this: the wall a bot rubbed on is at their edge)
-			mid /= pts.size()
-			if _body_fits(Vector3(mid.x, feet.y, mid.y)):
-				continue
-			cut[i] = true
-	if cut.is_empty():
+	var task := NavRepair.new()
+	task.src = _nav_edit if _nav_edit != null else _nav_region.navigation_mesh
+	task.grid = _nav_grid
+	task.poly_cells = _nav_cells
+	task.samples = samples
+	task.feet_y = feet.y
+	_nav_task = task
+	task.run_find()
+
+
+## Polled from _process: the worker phase that just finished, applied on the
+## main thread (the physics test and handing the region its mesh must be here).
+func _poll_nav_repair() -> void:
+	if _nav_task == null or _nav_task.running():
 		return
-	var polys := []
-	for i in _nav_edit.get_polygon_count():
-		if not cut.has(i):
-			polys.append(_nav_edit.get_polygon(i))
-	_nav_edit.clear_polygons()
-	for pl in polys:
-		_nav_edit.add_polygon(pl)
-	_build_nav_grid()
+	_nav_task.join()
+	if _nav_task.stage == NavRepair.FIND:
+		# a body can't stand in the middle of these (a doorway's squares pass
+		# this: the wall a bot rubbed on is at their edge). A handful of queries.
+		var keep := []
+		for i in _nav_task.cands:
+			if not _body_fits(_nav_task.cands[i]):
+				keep.append(i)
+		if keep.is_empty():
+			_nav_task = null
+			return
+		_nav_task.cut = keep
+		_nav_task.run_apply()
+		return
+	_nav_edit = _nav_task.mesh
+	_nav_grid = _nav_task.grid
+	_nav_cells = _nav_task.poly_cells
+	var taken: int = _nav_task.cut.size()
+	_nav_task = null
 	_nav_region.navigation_mesh = _nav_edit
 	_nav_region.navigation_mesh.emit_changed()
 	if OS.is_debug_build():
-		print("[Voidbound] bots were stuck on a wall at %s: took %d navmesh piece(s) out there (re-paint the walkable area there in the level editor)" % [ahead.snapped(Vector3.ONE * 0.1), cut.size()])
+		print("[Voidbound] took %d navmesh piece(s) out where a bot was stuck (commit this to the map's walkable area)" % taken)
 
 
 func _body_fits(feet: Vector3) -> bool:
@@ -936,22 +1018,124 @@ func _body_fits(feet: Vector3) -> bool:
 	return true
 
 
-func _build_nav_grid() -> void:
-	_nav_grid.clear()
-	var verts := _nav_edit.get_vertices()
-	for i in _nav_edit.get_polygon_count():
-		var lo := Vector2(INF, INF)
-		var hi := Vector2(-INF, -INF)
-		for vi in _nav_edit.get_polygon(i):
-			var v := Vector2(verts[vi].x, verts[vi].z)
-			lo = lo.min(v)
-			hi = hi.max(v)
-		for x in range(floori(lo.x), floori(hi.x) + 1):
-			for z in range(floori(lo.y), floori(hi.y) + 1):
-				var c := Vector2i(x, z)
-				if not _nav_grid.has(c):
-					_nav_grid[c] = []
-				_nav_grid[c].append(i)
+## One navmesh repair, off the main thread: index the mesh, find the polygons
+## under the stuck spots, then rebuild it without them. Two phases so the
+## physics test (`_body_fits`) can run between them on the main thread.
+class NavRepair extends RefCounted:
+	const FIND := 0
+	const APPLY := 1
+
+	var stage := FIND
+	var src: NavigationMesh
+	var mesh: NavigationMesh
+	var grid := {}
+	var poly_cells: Array = []
+	var samples: Array = []
+	var feet_y := 0.0
+	var cands := {}
+	var cut: Array = []
+	var _thread: Thread
+
+	func running() -> bool:
+		return _thread != null and _thread.is_alive()
+
+	func join() -> void:
+		if _thread != null:
+			_thread.wait_to_finish()
+			_thread = null
+
+	func run_find() -> void:
+		stage = FIND
+		_thread = Thread.new()
+		_thread.start(_work_find)
+
+	func run_apply() -> void:
+		stage = APPLY
+		_thread = Thread.new()
+		_thread.start(_work_apply)
+
+	func _work_find() -> void:
+		mesh = src.duplicate()
+		if grid.is_empty() or poly_cells.size() != mesh.get_polygon_count():
+			_index()
+		var verts := mesh.get_vertices()
+		for at in samples:
+			var cell := Vector2i(floori(at.x), floori(at.z))
+			for i in grid.get(cell, []):
+				if cands.has(i):
+					continue
+				var poly := mesh.get_polygon(i)
+				var pts := PackedVector2Array()
+				var ys := 0.0
+				for vi in poly:
+					pts.append(Vector2(verts[vi].x, verts[vi].z))
+					ys += verts[vi].y
+				ys /= maxf(1.0, poly.size())
+				if absf(ys - feet_y) > 1.0 or not Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), pts):
+					continue
+				var area := 0.0
+				var mid := Vector2.ZERO
+				for j in pts.size():
+					area += pts[j].cross(pts[(j + 1) % pts.size()])
+					mid += pts[j]
+				if absf(area) * 0.5 > 6.0:
+					continue          # a big piece: taking it out could cut off a whole room
+				mid /= pts.size()
+				cands[i] = Vector3(mid.x, feet_y, mid.y)
+
+	## 1 m cell -> the polygons that touch it, plus each polygon's own cells so
+	## the grid can be renumbered after an edit without reading the mesh again.
+	func _index() -> void:
+		var g := {}
+		var cells := []
+		var verts := mesh.get_vertices()
+		for i in mesh.get_polygon_count():
+			var lo := Vector2(INF, INF)
+			var hi := Vector2(-INF, -INF)
+			for vi in mesh.get_polygon(i):
+				var v := verts[vi]
+				lo.x = minf(lo.x, v.x)
+				lo.y = minf(lo.y, v.z)
+				hi.x = maxf(hi.x, v.x)
+				hi.y = maxf(hi.y, v.z)
+			var own := []
+			for x in range(floori(lo.x), floori(hi.x) + 1):
+				for z in range(floori(lo.y), floori(hi.y) + 1):
+					var c := Vector2i(x, z)
+					var arr = g.get(c)
+					if arr == null:
+						arr = []
+						g[c] = arr
+					arr.append(i)
+					own.append(c)
+			cells.append(own)
+		grid = g
+		poly_cells = cells
+
+	func _work_apply() -> void:
+		var cut_set := {}
+		for i in cut:
+			cut_set[i] = true
+		var polys := []
+		var cells := []
+		for i in mesh.get_polygon_count():
+			if cut_set.has(i):
+				continue
+			polys.append(mesh.get_polygon(i))
+			cells.append(poly_cells[i])
+		mesh.clear_polygons()
+		for pl in polys:
+			mesh.add_polygon(pl)
+		var g := {}
+		for ni in cells.size():
+			for c in cells[ni]:
+				var arr = g.get(c)
+				if arr == null:
+					arr = []
+					g[c] = arr
+				arr.append(ni)
+		grid = g
+		poly_cells = cells
 
 
 ## The floor under `p` (raycast against the map), or `p` if nothing is there.
@@ -988,5 +1172,8 @@ func request_exit() -> void:
 
 
 func _exit_tree() -> void:
+	if _nav_task != null:
+		_nav_task.join()          # never leave a worker running behind a freed match
+		_nav_task = null
 	if Game.current_match == self:
 		Game.current_match = null
