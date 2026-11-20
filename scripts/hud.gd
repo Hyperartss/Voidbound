@@ -17,6 +17,10 @@ var _flash: Label
 var _flash_t := 0.0
 var _vignette: TextureRect
 var _hurt: ColorRect
+var _blind: ColorRect
+var _blind_t := 0.0
+var _blind_dur := 1.0
+var _blind_peak := 0.0
 var _crosshair: Label
 var _perks: HBoxContainer
 var _item: Label
@@ -140,6 +144,13 @@ func _ready() -> void:
 	_item = _lbl("", 18, C_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	br.add_child(_item)
 
+	# a flashbang's white-out, over the HUD but under the pause/results screens
+	_blind = ColorRect.new()
+	_blind.color = Color(1, 1, 1, 0)
+	_blind.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blind.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_blind)
+
 	_beat = AudioStreamPlayer.new()
 	_beat.stream = Sfx.get_stream("heartbeat")
 	add_child(_beat)
@@ -179,6 +190,7 @@ func _build_perks() -> void:
 
 # ---------------------------------------------------------------- per frame
 func _process(delta: float) -> void:
+	_tick_blind(delta)
 	var m := match_ref
 	if m == null or not m.running:
 		return
@@ -400,6 +412,34 @@ func flash(text: String, col: Color) -> void:
 	_flash.text = text
 	_flash.add_theme_color_override("font_color", col)
 	_flash_t = 3.0
+
+
+## 0..1: how much of the flash reached this camera. Holds white, then fades.
+func blind(power: float) -> void:
+	if _blind == null:
+		return
+	var peak := lerpf(0.55, 1.0, pow(clampf(power, 0.0, 1.0), 0.7))
+	var dur := lerpf(0.9, 3.4, clampf(power, 0.0, 1.0))
+	# a second bang while still white never dims the first
+	if _blind_t <= 0.0:
+		_blind_peak = peak
+	else:
+		_blind_peak = maxf(_blind_peak, peak)
+	_blind_dur = maxf(_blind_dur, dur) if _blind_t > 0.0 else dur
+	_blind_t = _blind_dur
+	_blind.color.a = _blind_peak
+
+
+func _tick_blind(delta: float) -> void:
+	if _blind == null or _blind_t <= 0.0:
+		return
+	_blind_t = maxf(0.0, _blind_t - delta)
+	var k := _blind_t / maxf(_blind_dur, 0.001)
+	var a := _blind_peak * (1.0 if k > 0.8 else pow(k / 0.8, 1.5))
+	_blind.color.a = a
+	if _blind_t <= 0.0:
+		_blind_peak = 0.0
+		_blind.color.a = 0.0
 
 
 # ---------------------------------------------------------------- pause

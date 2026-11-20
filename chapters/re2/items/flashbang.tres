@@ -8,9 +8,10 @@
 script = ExtResource("3_n71ax")
 id = "flashbang"
 display_name = "Flashbang"
-description = "A standard issue flashbang from some police department."
+description = "A standard issue flashbang from some police department. Bangs on the floor: the killer is stunned, slowed and blinded."
 category = 5
 art = ExtResource("1_bpo20")
 rarity = 2
+max_charges = 1.0
 effect_script = ExtResource("2_keeyl")
 bloodpoint_cost = 0

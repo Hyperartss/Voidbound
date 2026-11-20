@@ -17,6 +17,7 @@ var _hit_this_swing := false
 var carried = null      # Survivor
 var frozen := false
 var stun_reason := ""
+var blinded := 0.0      # host: seconds left where the bot can't spot survivors (flashbang)
 var stats := {"swings": 0, "hits": 0, "downs": 0, "hooks": 0, "kicks": 0, "stuns": 0, "breaks": 0}
 var _timed_target: Node = null
 var _timed_kind := ""
@@ -110,6 +111,7 @@ func eye_point() -> Vector3:
 
 # ---------------------------------------------------------------- host rules
 func host_update(delta: float) -> void:
+	blinded = maxf(0.0, blinded - delta)
 	tick_perks(delta)
 	if power:
 		power.physics(delta)
@@ -383,6 +385,22 @@ func stun(t: float, reason: String) -> void:
 	if carried and reason != "wiggle":
 		drop_carried(false)
 		m().feed("%s dropped their prey!" % display_name)
+
+
+## A flashbang in the face: rooted for a moment, then slower for a while, and
+## (bots) unable to spot anyone. Unlike a pallet it doesn't drop a carried
+## survivor.
+func flash(stun_t: float, slow_mult: float, slow_time: float, blind_t: float) -> void:
+	if power and not power.accept_stun("flash"):
+		return
+	stun_time = maxf(stun_time, stun_t * perk_product("stun_mult"))
+	stun_reason = "flash"
+	blinded = maxf(blinded, blind_t)
+	atk = Atk.READY
+	stats.stuns += 1
+	_reset_action()
+	add_speed_mod("flash", slow_mult, slow_time)
+	perk_event("stunned", {"reason": "flash"})
 
 
 # ---------------------------------------------------------------- replication

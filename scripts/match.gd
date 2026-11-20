@@ -58,7 +58,20 @@ var _sounds := {}
 var _sfx_players: Array = []           # pooled one-shot 3D audio voices
 var _sfx_next := 0
 var _burst_meshes := {}                # spark colour -> its one mesh/material
+var _flash_scene: PackedScene = null
+var _flash_mat: StandardMaterial3D = null
 const SFX_VOICES := 12
+
+# ---------------------------------------------------------------- flashbang
+const FLASH_MODEL := "res://chapters/re2/models/RE2-Flash/source/Flashbang.fbx"
+const FLASH_FLIGHT := 0.55      # seconds in the air
+const FLASH_FUSE := 1.5         # seconds on the floor before it bangs
+const FLASH_THROW := 5.5        # metres thrown, flat
+const FLASH_REACH := 20.0       # metres where the bang stops blinding
+const FLASH_STUN := 1.0         # longest the killer is rooted by a direct hit
+const FLASH_SLOW := 0.62        # killer's speed multiplier once the stun ends
+const FLASH_SLOW_TIME := 3.0    # ... for how long
+const FLASH_BLIND := 3.0        # seconds a bot killer can't spot anyone
 
 
 func configure(c: Dictionary) -> void:
@@ -106,6 +119,7 @@ func _build() -> void:
 		o.global_position = _ground(o.global_position)
 	for o in generators + hooks + gates:
 		patrol_points.append(snap_to_nav(o.global_position, o.global_position))
+	_flash_scene = load(FLASH_MODEL)     # warm it while the map is still loading
 	running = true
 	if is_host:
 		_wait_t = 20.0
@@ -761,6 +775,10 @@ func on_event(kind: String, a: Array) -> void:
 		"item":
 			if a[0] >= 0 and a[0] < actors.size() and actors[a[0]] is Survivor:
 				actors[a[0]].equip_item(Catalog.get_res("item", a[1]))
+		"flash_throw":
+			_flash_throw_local(a[0], a[1])
+		"flash_at":
+			_flash_at_local(a[0])
 
 
 # ---------------------------------------------------------------- feedback
@@ -849,6 +867,169 @@ func _burst_local(pos: Vector3, color: Color) -> void:
 	p.global_position = pos
 	p.emitting = true
 	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
+
+
+## Host: a survivor throws one on the floor ahead of them. Every machine draws
+## the same arc from the event; the host bangs it after the fuse, and every
+## machine then decides for its own camera how hard the light hits.
+func throw_flashbang(s: Survivor) -> void:
+	if not running:
+		return
+	var dir: Vector3 = s.aim
+	dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		dir = s.look_dir
+	dir.y = 0.0
+	if dir.length_squared() < 0.01:
+		dir = -s.global_transform.basis.z
+	dir = dir.normalized()
+	var start := s.global_position + Vector3.UP * 1.35 + dir * 0.45
+	var land := _ground(start + dir * FLASH_THROW)
+	if not has_los(start, land + Vector3.UP * 0.3):
+		land = _ground(start + dir * 1.6)     # a wall right in front: drop it there
+	land += Vector3.UP * 0.1          # sit the model's base on the floor, not half-buried
+	_flash_throw_local(start, land)
+	if is_host:
+		Net.send_event("flash_throw", [start, land])
+		get_tree().create_timer(FLASH_FLIGHT + FLASH_FUSE).timeout.connect(_detonate_flash.bind(land))
+
+
+func _flash_throw_local(start: Vector3, land: Vector3) -> void:
+	var dev := _flash_device()
+	add_child(dev)
+	dev.global_position = start
+	dev.rotation = Vector3(randf_range(-0.4, 0.4), randf() * TAU, randf_range(-0.4, 0.4))
+	var tw := create_tween()
+	tw.tween_method(_flash_arc.bind(dev, start, land), 0.0, 1.0, FLASH_FLIGHT)
+	tw.parallel().tween_property(dev, "rotation", dev.rotation + Vector3(7.0, 3.0, 0.0), FLASH_FLIGHT)
+	get_tree().create_timer(FLASH_FLIGHT + FLASH_FUSE + 0.1).timeout.connect(func():
+		if is_instance_valid(dev):
+			dev.queue_free())
+
+
+func _flash_arc(t: float, dev: Node3D, start: Vector3, land: Vector3) -> void:
+	if is_instance_valid(dev):
+		dev.global_position = start.lerp(land, t) + Vector3.UP * sin(t * PI) * 0.3
+
+
+## The model is a metre-per-unit source; shrink it to something a hand holds.
+func _flash_device() -> Node3D:
+	if _flash_scene == null:
+		_flash_scene = load(FLASH_MODEL)
+	var holder := Node3D.new()
+	if _flash_scene == null:
+		return holder
+	var model: Node3D = _flash_scene.instantiate()
+	holder.add_child(model)
+	var box := AABB()
+	var first := true
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var b: AABB = m.transform * m.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if box.size.length_squared() > 0.0:
+		var k := 0.2 / maxf(maxf(box.size.x, box.size.y), maxf(box.size.z, 0.001))
+		model.scale = Vector3.ONE * k
+		model.position = -box.get_center() * k
+	return holder
+
+
+func _detonate_flash(pos: Vector3) -> void:
+	if not running:
+		return
+	_flash_at_local(pos)
+	if is_host:
+		play_sound_at(pos, "bang", 6.0)
+		Net.send_event("flash_at", [pos])
+		_flash_killer(pos)
+
+
+## The bang itself: a hard white light in the world, and a white-out for the
+## local camera when the flash is close or in front of it (a wall stops both).
+func _flash_at_local(pos: Vector3) -> void:
+	_flash_light(pos)
+	if local_actor is Survivor and local_actor.is_out():
+		return                                            # watchers stay unblinded
+	var cam := _view_camera()
+	if cam == null:
+		return
+	var eye := cam.global_position
+	var d := eye.distance_to(pos)
+	if d > FLASH_REACH or not has_los(eye, pos):
+		return
+	var to := (pos - eye) / maxf(d, 0.001)
+	var facing := clampf(((-cam.global_basis.z).dot(to) + 0.1) / 0.6, 0.0, 1.0)
+	var near := clampf(1.0 - (d - 1.5) / (FLASH_REACH - 1.5), 0.0, 1.0)
+	var power := near * lerpf(0.5, 1.0, facing)
+	if power > 0.02 and hud:
+		hud.blind(power)
+
+
+## Host: a killer caught by the bang is rooted for a moment, then slowed, and
+## (bots) can't spot anyone while their eyes recover. Close beats facing them.
+## The white-out over the killer's own screen comes from _flash_at_local().
+func _flash_killer(pos: Vector3) -> void:
+	if killer == null or killer.frozen:
+		return
+	var eye := killer.eye_point()
+	var d := eye.distance_to(pos)
+	if d > FLASH_REACH or not has_los(eye, pos):
+		return
+	var near := clampf(1.0 - (d - 1.5) / (FLASH_REACH - 1.5), 0.0, 1.0)
+	var facing := 1.0
+	var to := Game.flat(pos - eye)
+	var look := Game.flat(killer.forward())
+	if to.length_squared() > 0.01 and look.length_squared() > 0.01:
+		facing = clampf((look.normalized().dot(to.normalized()) + 0.1) / 0.6, 0.0, 1.0)
+	var power := near * lerpf(0.5, 1.0, facing)
+	if power <= 0.02:
+		return
+	killer.flash(lerpf(0.45, FLASH_STUN, power), lerpf(0.85, FLASH_SLOW, power),
+			FLASH_SLOW_TIME * lerpf(0.7, 1.0, power), FLASH_BLIND * lerpf(0.5, 1.0, power))
+	feed("%s is blinded by the flashbang!" % killer.display_name)
+
+
+func _flash_light(pos: Vector3) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.98, 0.94)
+	light.light_energy = 30.0
+	light.omni_range = 18.0
+	light.omni_attenuation = 1.4
+	light.shadow_enabled = false
+	add_child(light)
+	light.global_position = pos + Vector3.UP * 0.35
+	var blob := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.12
+	sm.height = 0.24
+	blob.mesh = sm
+	blob.material_override = _flash_material()
+	add_child(blob)
+	blob.global_position = light.global_position
+	var tw := create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.55).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(blob, "scale", Vector3.ONE * 4.0, 0.55).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(light.queue_free)
+	tw.tween_callback(blob.queue_free)
+
+
+func _flash_material() -> StandardMaterial3D:
+	if _flash_mat == null:
+		_flash_mat = StandardMaterial3D.new()
+		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_mat.albedo_color = Color(1, 1, 1)
+	return _flash_mat
+
+
+func _view_camera() -> Camera3D:
+	if local_brain and local_brain.cam:
+		return local_brain.cam
+	if spectator and spectator.cam:
+		return spectator.cam
+	return get_viewport().get_camera_3d()
 
 
 ## Sparks share one mesh per colour: a fresh StandardMaterial3D each burst made

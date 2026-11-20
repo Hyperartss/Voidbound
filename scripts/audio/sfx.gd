@@ -32,6 +32,12 @@ static func get_stream(kind: String) -> AudioStream:
 		"hit":
 			s = _make(0.25, func(t: float) -> float:
 				return exp(-t * 18.0) * (randf() * 2.0 - 1.0) * 0.8)
+		"bang":
+			s = _make(1.2, func(t: float) -> float:
+				var crack := exp(-t * 60.0) * (randf() * 2.0 - 1.0) * 0.9
+				var boom := exp(-t * 4.5) * sin(TAU * 62.0 * t) * 0.8
+				var ring := exp(-t * 3.0) * sin(TAU * 3100.0 * t) * 0.18
+				return crack + boom + ring)
 	_cache[kind] = s
 	return s
 
@@ -39,7 +45,7 @@ static func get_stream(kind: String) -> AudioStream:
 ## Build every sound up front, at start-up: synthesising one mid-match (a
 ## generator finishing, a pallet breaking) dropped a frame the first time.
 static func prewarm() -> void:
-	for k in ["heartbeat", "gen", "pallet", "break", "vault", "hit"]:
+	for k in ["heartbeat", "gen", "pallet", "break", "vault", "hit", "bang"]:
 		get_stream(k)
 
 

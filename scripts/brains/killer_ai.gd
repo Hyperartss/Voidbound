@@ -184,6 +184,8 @@ func _pick_cached(delta: float) -> Survivor:
 
 
 func _pick_target() -> Survivor:
+	if me.blinded > 0.0:
+		return null      # flashed: nothing is spotted, seen or heard, until it clears
 	var best: Survivor = null
 	var best_d := INF
 	var eye := me.eye_point()
