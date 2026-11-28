@@ -292,6 +292,9 @@ func find_action() -> Dictionary:
 			continue
 		var d: float = gen.reach_dist(global_position)
 		if d < 0.85 and absf(gen.global_position.y - global_position.y) < 1.5:
+			var holder: int = gen.side_taker(gen.side_of(global_position))
+			if holder >= 0 and holder != slot:
+				continue                     # someone else is on this side of it
 			var sc := 300.0 + d - (1000.0 if gen == interact_hint else 0.0)
 			if sc < best_score:
 				best_score = sc
@@ -368,7 +371,7 @@ func _update_interaction(delta: float) -> void:
 			var mult := repair_rate()
 			if item:
 				mult *= item.on_repair(delta)
-			var gained: float = target.work(delta * mult)
+			var gained: float = target.work(delta * mult, self)
 			score.repair += gained / 100.0
 			action_progress = target.progress / 100.0
 		_:

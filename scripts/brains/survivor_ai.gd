@@ -230,11 +230,25 @@ func _stand_points(o) -> Array:
 	if o is MapObject:
 		return o.approach_points()
 	if o is Generator:
-		var first := maxi(me.slot, 0) % 4        # spread the team around it
+		# one survivor per side: keep our own side, else a free one, else any
 		var sides := [Vector3(1.1, 0, 0), Vector3(-1.1, 0, 0), Vector3(0, 0, 0.95), Vector3(0, 0, -0.95)]
+		var rank := []
+		for s in 4:
+			var holder: int = o.side_taker(s)
+			var sc := 0.0
+			if holder >= 0:
+				sc = -1000.0 if holder == me.slot else 1000.0   # already ours / a teammate's
+			elif o.side_reserver(s) == me.slot:
+				sc = -500.0                     # ours on the way there
+			elif o.side_reserver(s) >= 0:
+				sc = 1000.0                     # a teammate is walking to it
+			else:
+				sc = Game.hdist(me.global_position, o.global_transform * sides[s])
+			rank.append([sc, s])
+		rank.sort_custom(func(a, b): return a[0] < b[0])
 		var out := []
-		for i in 4:
-			out.append(sides[(first + i) % 4])
+		for pair in rank:
+			out.append(sides[pair[1]])
 		return out
 	if o is ExitGate:
 		return [o.global_transform.affine_inverse() * o.switch_point()]
@@ -282,7 +296,22 @@ func _work_at(o, delta: float) -> bool:
 		me.stuck_strikes = 0
 	if _spot_for != o:
 		_choose_spot(o)
-	if _in_reach(o):
+	if o is Generator:
+		var side: int = o.side_of(_spot_raw)
+		o.reserve_side(side, me.slot)               # keep our side while we walk over
+		var holder: int = o.side_taker(side)
+		if holder >= 0 and holder != me.slot:
+			_spot_for = null                        # a teammate got there first: go round
+			_job = null
+			me.stop()
+			return false
+	var here_ok := _in_reach(o)
+	if o is Generator and here_ok:
+		# in reach is not enough: we have to be on the side we picked out
+		var have: int = o.side_of(me.global_position)
+		if have != o.side_of(_spot_raw) and o.side_taker(have) != me.slot:
+			here_ok = false
+	if here_ok:
 		_job_t = 0.0
 		me.stop()
 		me.look_dir = Game.flat(o.global_position - me.global_position)
